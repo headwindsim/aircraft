@@ -61,6 +61,12 @@ bool SimConnectInterface::connect(bool clientDataEnabled,
     this->enableRudder2AxisMode = enableRudder2AxisMode;
     // register local variables
     idSyncFoEfisEnabled = std::make_unique<LocalVariable>("A32NX_FO_SYNC_EFIS_ENABLED");
+    idFcuSpdKnobAngle = std::make_unique<LocalVariable>("A339X_FCU_SPD_KNOB_ANGLE");
+    idFcuHdgKnobAngle = std::make_unique<LocalVariable>("A339X_FCU_HDG_KNOB_ANGLE");
+    idFcuAltKnobAngle = std::make_unique<LocalVariable>("A339X_FCU_ALT_KNOB_ANGLE");
+    idFcuVsKnobAngle = std::make_unique<LocalVariable>("A339X_FCU_VS_KNOB_ANGLE");
+    idFcuBaroLeftKnobAngle = std::make_unique<LocalVariable>("A339X_FCU_EFIS_L_BARO_KNOB_ANGLE");
+    idFcuBaroRightKnobAngle = std::make_unique<LocalVariable>("A339X_FCU_EFIS_R_BARO_KNOB_ANGLE");
     // add data to definition
     bool prepareResult = prepareSimDataSimConnectDataDefinitions();
     prepareResult &= prepareSimInputSimConnectDataDefinitions();
@@ -1879,12 +1885,14 @@ void SimConnectInterface::processEvent(const DWORD eventId, const DWORD data0, c
     }
 
     case Events::A32NX_FCU_SPD_INC: {
+      idFcuSpdKnobAngle->set(std::fmod(idFcuSpdKnobAngle->get() + 10.0 + 360.0, 360.0));
       fcuAfsPanelInputs.spd_knob.turns = 1;
       std::cout << "WASM: event triggered: A32NX_FCU_SPD_INC" << std::endl;
       break;
     }
 
     case Events::A32NX_FCU_SPD_DEC: {
+      idFcuSpdKnobAngle->set(std::fmod(idFcuSpdKnobAngle->get() - 10.0 + 360.0, 360.0));
       fcuAfsPanelInputs.spd_knob.turns = -1;
       std::cout << "WASM: event triggered: A32NX_FCU_SPD_DEC" << std::endl;
       break;
@@ -1918,12 +1926,14 @@ void SimConnectInterface::processEvent(const DWORD eventId, const DWORD data0, c
     }
 
     case Events::A32NX_FCU_HDG_INC: {
+      idFcuHdgKnobAngle->set(std::fmod(idFcuHdgKnobAngle->get() + 10.0 + 360.0, 360.0));
       fcuAfsPanelInputs.hdg_trk_knob.turns = 1;
       std::cout << "WASM: event triggered: A32NX_FCU_HDG_INC" << std::endl;
       break;
     }
 
     case Events::A32NX_FCU_HDG_DEC: {
+      idFcuHdgKnobAngle->set(std::fmod(idFcuHdgKnobAngle->get() - 10.0 + 360.0, 360.0));
       fcuAfsPanelInputs.hdg_trk_knob.turns = -1;
       std::cout << "WASM: event triggered: A32NX_FCU_HDG_DEC" << std::endl;
       break;
@@ -1957,6 +1967,7 @@ void SimConnectInterface::processEvent(const DWORD eventId, const DWORD data0, c
     }
 
     case Events::A32NX_FCU_ALT_INC: {
+      idFcuAltKnobAngle->set(std::fmod(idFcuAltKnobAngle->get() + 10.0 + 360.0, 360.0));
       fcuAfsPanelInputs.alt_knob.turns = 1;
 
       std::cout << "WASM: event triggered: A32NX_FCU_ALT_INC" << std::endl;
@@ -1964,6 +1975,7 @@ void SimConnectInterface::processEvent(const DWORD eventId, const DWORD data0, c
     }
 
     case Events::A32NX_FCU_ALT_DEC: {
+      idFcuAltKnobAngle->set(std::fmod(idFcuAltKnobAngle->get() - 10.0 + 360.0, 360.0));
       fcuAfsPanelInputs.alt_knob.turns = -1;
 
       std::cout << "WASM: event triggered: A32NX_FCU_ALT_DEC" << std::endl;
@@ -2017,12 +2029,14 @@ void SimConnectInterface::processEvent(const DWORD eventId, const DWORD data0, c
     }
 
     case Events::A32NX_FCU_VS_INC: {
+      idFcuVsKnobAngle->set(std::fmod(idFcuVsKnobAngle->get() + 10.0 + 360.0, 360.0));
       fcuAfsPanelInputs.vs_fpa_knob.turns = 1;
       std::cout << "WASM: event triggered: A32NX_FCU_VS_INC" << std::endl;
       break;
     }
 
     case Events::A32NX_FCU_VS_DEC: {
+      idFcuVsKnobAngle->set(std::fmod(idFcuVsKnobAngle->get() - 10.0 + 360.0, 360.0));
       fcuAfsPanelInputs.vs_fpa_knob.turns = -1;
       std::cout << "WASM: event triggered: A32NX_FCU_VS_DEC" << std::endl;
       break;
@@ -2099,6 +2113,7 @@ void SimConnectInterface::processEvent(const DWORD eventId, const DWORD data0, c
       break;
     }
     case Events::A32NX_FCU_EFIS_L_BARO_INC: {
+      idFcuBaroLeftKnobAngle->set(std::fmod(idFcuBaroLeftKnobAngle->get() + 10.0 + 360.0, 360.0));
       std::cout << "WASM: event triggered: A32NX_FCU_EFIS_L_BARO_INC" << std::endl;
       fcuEfisPanelInputs[0].baro_knob.turns = 1;
       lastBaroInputWasRightSide = false;
@@ -2119,6 +2134,7 @@ void SimConnectInterface::processEvent(const DWORD eventId, const DWORD data0, c
       break;
     }
     case Events::A32NX_FCU_EFIS_L_BARO_DEC: {
+      idFcuBaroLeftKnobAngle->set(std::fmod(idFcuBaroLeftKnobAngle->get() - 10.0 + 360.0, 360.0));
       std::cout << "WASM: event triggered: A32NX_FCU_EFIS_L_BARO_DEC" << std::endl;
       fcuEfisPanelInputs[0].baro_knob.turns = -1;
       lastBaroInputWasRightSide = false;
@@ -2226,6 +2242,7 @@ void SimConnectInterface::processEvent(const DWORD eventId, const DWORD data0, c
     }
 
     case Events::A32NX_FCU_EFIS_R_BARO_INC: {
+      idFcuBaroRightKnobAngle->set(std::fmod(idFcuBaroRightKnobAngle->get() + 10.0 + 360.0, 360.0));
       std::cout << "WASM: event triggered: A32NX_FCU_EFIS_R_BARO_INC" << std::endl;
       fcuEfisPanelInputs[1].baro_knob.turns = 1;
       lastBaroInputWasRightSide = true;
@@ -2233,6 +2250,7 @@ void SimConnectInterface::processEvent(const DWORD eventId, const DWORD data0, c
     }
 
     case Events::A32NX_FCU_EFIS_R_BARO_DEC: {
+      idFcuBaroRightKnobAngle->set(std::fmod(idFcuBaroRightKnobAngle->get() - 10.0 + 360.0, 360.0));
       std::cout << "WASM: event triggered: A32NX_FCU_EFIS_R_BARO_DEC" << std::endl;
       fcuEfisPanelInputs[1].baro_knob.turns = -1;
       lastBaroInputWasRightSide = true;

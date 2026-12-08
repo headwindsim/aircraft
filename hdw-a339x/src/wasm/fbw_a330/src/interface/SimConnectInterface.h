@@ -480,6 +480,12 @@ class SimConnectInterface {
   double rudderRightAxis = -1;
 
   std::unique_ptr<LocalVariable> idSyncFoEfisEnabled;
+  std::unique_ptr<LocalVariable> idFcuSpdKnobAngle;
+  std::unique_ptr<LocalVariable> idFcuHdgKnobAngle;
+  std::unique_ptr<LocalVariable> idFcuAltKnobAngle;
+  std::unique_ptr<LocalVariable> idFcuVsKnobAngle;
+  std::unique_ptr<LocalVariable> idFcuBaroLeftKnobAngle;
+  std::unique_ptr<LocalVariable> idFcuBaroRightKnobAngle;
 
   bool lastBaroInputWasRightSide = false;
 
