@@ -24,6 +24,9 @@
 
         <Component ID="#NODE_ID#" Node="#NODE_ID#">
             <UseTemplate Name="ASOBO_GT_Knob_Infinite_PushPull">
+                <NO_KNOB_ANIM_VAR_UPDATE>True</NO_KNOB_ANIM_VAR_UPDATE>
+                <OVERRIDE_ANIM_CODE>(L:A339X_FCU_ALT_KNOB_ANGLE, Number) 3.6 /</OVERRIDE_ANIM_CODE>
+                <ANIM_WRAP>True</ANIM_WRAP>
                 <ANTICLOCKWISE_CODE>
                     'A32NX.FCU_ALT_DEC' (&gt;F:KeyEvent)
                 </ANTICLOCKWISE_CODE>
@@ -107,6 +110,9 @@
 
         <Component ID="#NODE_ID#" Node="#NODE_ID#">
             <UseTemplate Name="ASOBO_GT_Knob_Infinite_PushPull">
+                <NO_KNOB_ANIM_VAR_UPDATE>True</NO_KNOB_ANIM_VAR_UPDATE>
+                <OVERRIDE_ANIM_CODE>(L:A339X_FCU_HDG_KNOB_ANGLE, Number) 3.6 /</OVERRIDE_ANIM_CODE>
+                <ANIM_WRAP>True</ANIM_WRAP>
                 <CLOCKWISE_CODE>
                     'A32NX.FCU_HDG_INC' (&gt;F:KeyEvent)
                 </CLOCKWISE_CODE>
@@ -164,6 +170,9 @@
 
         <Component ID="#NODE_ID#" Node="#NODE_ID#">
             <UseTemplate Name="ASOBO_GT_Knob_Infinite_PushPull">
+                <NO_KNOB_ANIM_VAR_UPDATE>True</NO_KNOB_ANIM_VAR_UPDATE>
+                <OVERRIDE_ANIM_CODE>(L:A339X_FCU_VS_KNOB_ANGLE, Number) 3.6 /</OVERRIDE_ANIM_CODE>
+                <ANIM_WRAP>True</ANIM_WRAP>
                 <CLOCKWISE_CODE>
                     'A32NX.FCU_VS_INC' (&gt;F:KeyEvent)
                 </CLOCKWISE_CODE>
