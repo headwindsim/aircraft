@@ -8,6 +8,9 @@
       },
       "flyPad": {
         "Orange": "Orange"
+      },
+      "SimOptions": {
+        "ExtPwrAlwaysAvailable": "External Power Always Available"
       }
     },
     "VersionCheck": {
