@@ -49,7 +49,8 @@ The StepType also defines if the step is executed in normal mode, expedited mode
     <!-- ================================================================================================= -->
     <Procedure Name="POWERUP_CONFIG_ON">
         <!-- SOP: PRELIMINARY COCKPIT PREPARATION -->
-        <!-- Confirm each switch on a later update. A one-shot write can be lost in MSFS 2024. -->
+        <!-- In MSFS 2024 a single switch write can leave a battery off or the APU unstarted.
+             Return 0 after writing so the preset checks the switch again after the delay. -->
         <Step Name="BAT1 On" Type="COND" Delay="1000">
             <Condition>
                 (L:A32NX_OVHD_ELEC_BAT_1_PB_IS_AUTO, Bool) if{ 1 } els{ 1 (&gt;L:A32NX_OVHD_ELEC_BAT_1_PB_IS_AUTO, Bool) 0 }
@@ -60,6 +61,7 @@ The StepType also defines if the step is executed in normal mode, expedited mode
                 (L:A32NX_OVHD_ELEC_BAT_2_PB_IS_AUTO, Bool) if{ 1 } els{ 1 (&gt;L:A32NX_OVHD_ELEC_BAT_2_PB_IS_AUTO, Bool) 0 }
             </Condition>
         </Step>
+        <!-- Request ground power only when available. If AC 1 stays dark, start the APU below. -->
         <Step Name="EXT PWR On" Type="COND" Delay="3000">
             <Condition>
                 (L:A32NX_EXT_PWR_AVAIL:1) !
@@ -71,7 +73,7 @@ The StepType also defines if the step is executed in normal mode, expedited mode
             </Condition>
         </Step>
 
-        <!-- if no Ext Pwr is available we start the APU here with a bat only fire test -->
+        <!-- Without AC power, run the APU fire test on batteries before starting the APU. -->
         <Step Name="APU Fire Test On" Type="PROC" Delay="2000">
             <Condition>(L:A32NX_ELEC_AC_1_BUS_IS_POWERED) (L:A32NX_AIRCRAFT_PRESET_FIRE_TEST_APU_DONE) ||</Condition>
             <Action>1 (>L:A32NX_FIRE_TEST_APU)</Action>
@@ -154,6 +156,8 @@ The StepType also defines if the step is executed in normal mode, expedited mode
         </Step>
 
         <!-- For the fire tests, the FWC needs to be initialized -->
+        <!-- Ready for Taxi shows 37% here (29/78). Powered buses alone do not confirm FWC startup.
+             Keep waiting for the flight phase published by the FWC before running the fire tests. -->
         <!-- The correct variables to wait for are: A32NX_FWS_FWC_1_NORMAL and A32NX_FWS_FWC_2_NORMAL. -->
         <!-- Alternatively, A32NX_FWC_FLIGHT_PHASE can be used  for this specific purpose. -->
         <Step Name="Await FWC Init" Type="COND" Delay="5000">
@@ -207,7 +211,10 @@ The StepType also defines if the step is executed in normal mode, expedited mode
             <Action>0 (>L:A32NX_FIRE_TEST_ENG2) 1 (>L:A32NX_AIRCRAFT_PRESET_FIRE_TEST_ENG2_DONE)</Action>
         </Step>
 
-        <!-- External power has priority. Check generator readiness before releasing it. -->
+        <!-- An off APU master used to let the preset drop ground power with no replacement.
+             Unless both engine generator contactors (9XU1 and 9XU2) are closed, require an
+             available APU with its generator selected and normal voltage and frequency.
+             External power has priority, so the APU contactor can still be open here. -->
         <Step Name="Await APU Avail" Type="COND" Delay="2000">
             <Condition>
                 (L:A32NX_ELEC_CONTACTOR_9XU1_IS_CLOSED) (L:A32NX_ELEC_CONTACTOR_9XU2_IS_CLOSED) &amp;&amp;
@@ -318,6 +325,8 @@ The StepType also defines if the step is executed in normal mode, expedited mode
     <!-- ================================================================================================= -->
     <Procedure Name="PUSHBACK_CONFIG_ON">
         <!-- SOP: BEFORE PUSHBACK AND START -->
+        <!-- Confirm the physical transfer after releasing EXT PWR. The pushbutton can be off
+             before the external power contactor (3XG) opens and both AC buses are supplied. -->
         <Step Name="EXT PWR Off" Type="COND" Delay="500">
             <Condition>
                 (L:A32NX_OVHD_ELEC_EXT_PWR_PB_IS_ON) if{
