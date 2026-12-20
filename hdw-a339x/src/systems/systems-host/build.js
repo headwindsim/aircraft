@@ -12,4 +12,6 @@ const outFile = 'build-a339x/out/headwindsim-aircraft-a330-900/html_ui/Pages/VCo
 
 // process.env.FBW_TYPECHECK = "1";
 
-esbuild.build(createModuleBuild('build-a339x', undefined, path.join(__dirname, './index.ts'), outFile, __dirname));
+const options = createModuleBuild('build-a339x', undefined, path.join(__dirname, './index.ts'), outFile, __dirname);
+// Coherent GT cannot load the negated await that syntax minification emits in FacilityCache.
+esbuild.build({ ...options, minify: false, minifyIdentifiers: options.minify, minifyWhitespace: options.minify });
