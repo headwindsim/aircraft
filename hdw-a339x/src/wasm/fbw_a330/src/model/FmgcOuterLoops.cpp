@@ -3123,6 +3123,13 @@ void FmgcOuterLoops::step(const real_T *rtu_in_time_dt, const real_T *rtu_in_tim
     FmgcOuterLoops_B.u = rtb_Sum1_pc;
   }
 
+  // ALT hold freezes the reference above. Rebase once on a confirmed stepped
+  // relocation and discard the old level's filtered altitude error.
+  if (fastForwardLevel.accept(*rtu_in_time_simulation_time,
+                              rtb_ManualSwitch == FmgcOuterLoops_rtP.CompareToConstant5_const_k,
+                              *rtu_in_data_H_ind_ft, *rtu_in_data_H_ft, FmgcOuterLoops_B.u)) {
+    FmgcOuterLoops_DWork.sf_LagFilter_o = {};
+  }
   rtb_Sum1_pc = FmgcOuterLoops_B.u - *rtu_in_data_H_ft;
   FmgcOuterLoops_LagFilter(rtb_Sum1_pc, FmgcOuterLoops_rtP.LagFilter_C1_d, rtu_in_time_dt, &external_limit,
     &FmgcOuterLoops_DWork.sf_LagFilter_o);

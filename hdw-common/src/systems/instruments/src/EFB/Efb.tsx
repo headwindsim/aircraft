@@ -20,7 +20,7 @@ import {
 
 import { Provider } from 'react-redux';
 import { customAlphabet } from 'nanoid';
-import { Redirect, Route, Switch, useHistory } from 'react-router-dom';
+import { Link, Redirect, Route, Switch, useHistory } from 'react-router-dom';
 import { Battery } from 'react-bootstrap-icons';
 import { ToastContainer } from 'react-toastify';
 import { distanceTo } from 'msfs-geo';
@@ -47,6 +47,7 @@ import { Dispatch } from './Dispatch/Dispatch';
 import { Ground } from './Ground/Ground';
 import { Performance } from './Performance/Performance';
 import { Navigation } from './Navigation/Navigation';
+import { FastForwardPage } from './Navigation/FastForwardPage';
 import { ATC } from './ATC/ATC';
 import { Settings } from './Settings/Settings';
 import { Failures } from './Failures/Failures';
@@ -449,7 +450,19 @@ export const Efb: React.FC<EfbProps> = ({ aircraftChecklistsProp }) => {
                     <Route path="/dispatch" component={Dispatch} />
                     <Route path="/ground" component={Ground} />
                     <Route path="/performance" component={Performance} />
-                    <Route path="/navigation" component={Navigation} />
+                    {process.env.AIRCRAFT_VARIANT === 'a330-941' && (
+                      <Route exact path="/navigation/fast-forward" component={FastForwardPage} />
+                    )}
+                    <Route path="/navigation">
+                      {process.env.AIRCRAFT_VARIANT === 'a330-941' && (
+                        <div className="mb-3 flex justify-end">
+                          <Link to="/navigation/fast-forward" className="text-theme-highlight">
+                            Fast Forward
+                          </Link>
+                        </div>
+                      )}
+                      <Navigation />
+                    </Route>
                     <Route path="/atc" component={ATC} />
                     <Route path="/failures" component={Failures} />
                     <Route path="/checklists" component={Checklists} />
