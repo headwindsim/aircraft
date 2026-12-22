@@ -834,7 +834,48 @@ void EngineControl_A339X::updateFuel(double deltaTimeSeconds) {
 
   const FLOAT64 aircraftDevelopmentStateVar = msfsHandlerPtr->getAircraftDevelopmentStateVar();
 
-  if (uiFuelTamper && aircraftDevelopmentStateVar == 0) {
+  const double fastForwardFuelRequest = simData.fastForwardFuelRequest->get();
+  if (fastForwardFuelRequest == 1 || fastForwardFuelRequest == 3) {
+    const double targetLbs = simData.fastForwardFuelTargetKg->get() * Fadec::KGS_TO_LBS;
+    const double burnLbs = fuelTotalActual - targetLbs;
+    if (!msfsHandlerPtr->getSimOnGround() && !refuelStartedByUser && weightLbsPerGallon > 0 &&
+        targetLbs > 0 && burnLbs > 0 && leftQuantity >= 0 && rightQuantity >= 0 &&
+        leftAuxQuantity >= 0 && rightAuxQuantity >= 0 && centerQuantity >= 0) {
+      if (fastForwardFuelRequest == 1) {
+        // Use center fuel first. Distribute the remaining burn across the wing tanks
+        // in proportion to their contents to avoid introducing a lateral imbalance.
+        const double centerBurn = (std::min)(burnLbs, centerQuantity);
+        const double center = centerQuantity - centerBurn;
+        const double wingFuel = fuelTotalActual - centerQuantity;
+        const double wingFraction = wingFuel > 0 ? 1 - (burnLbs - centerBurn) / wingFuel : 1;
+        const double left = leftQuantity * wingFraction;
+        const double right = rightQuantity * wingFraction;
+        const double leftAux = leftAuxQuantity * wingFraction;
+        const double rightAux = rightAuxQuantity * wingFraction;
+
+        simData.fuelFeedTankDataPtr->data().fuelLeftMain = left / weightLbsPerGallon;
+        simData.fuelFeedTankDataPtr->data().fuelRightMain = right / weightLbsPerGallon;
+        simData.fuelCandAuxDataPtr->data().fuelCenter = center / weightLbsPerGallon;
+        simData.fuelCandAuxDataPtr->data().fuelLeftAux = leftAux / weightLbsPerGallon;
+        simData.fuelCandAuxDataPtr->data().fuelRightAux = rightAux / weightLbsPerGallon;
+        simData.fuelFeedTankDataPtr->writeDataToSim();
+        simData.fuelCandAuxDataPtr->writeDataToSim();
+
+        simData.fuelLeftPre->set(left);
+        simData.fuelRightPre->set(right);
+        simData.fuelAuxLeftPre->set(leftAux);
+        simData.fuelAuxRightPre->set(rightAux);
+        simData.fuelCenterPre->set(center);
+        simData.enginePreFF[L]->set(engine1FF);
+        simData.enginePreFF[R]->set(engine2FF);
+        simData.engineFuelUsed[L]->set(simData.engineFuelUsed[L]->get() + burnLbs * Fadec::LBS_TO_KGS * 0.5);
+        simData.engineFuelUsed[R]->set(simData.engineFuelUsed[R]->get() + burnLbs * Fadec::LBS_TO_KGS * 0.5);
+      }
+      simData.fastForwardFuelRequest->set(2);
+    } else {
+      simData.fastForwardFuelRequest->set(-1);
+    }
+  } else if (uiFuelTamper && aircraftDevelopmentStateVar == 0) {
     simData.fuelLeftPre->set(fuelLeftPre);          // in Pounds
     simData.fuelRightPre->set(fuelRightPre);        // in Pounds
     simData.fuelAuxLeftPre->set(fuelAuxLeftPre);    // in Pounds
