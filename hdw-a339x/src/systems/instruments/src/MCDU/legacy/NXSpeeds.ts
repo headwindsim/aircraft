@@ -451,16 +451,15 @@ function correctCg(m, f, cg = SimVar.GetSimVarValue('CG PERCENT', 'percent')) {
 }
 
 /**
- * Ensure gross weight (mass) is withing valid range
- * @param m {number} mass: gross weight
- * @returns {number} mass: gross weight
- * @private
+ * Get the fractional index of gross weight in the speed tables, capped at the heaviest row.
+ * @param {number} mass Gross weight in tonnes
+ * @returns {number} Fractional index into the speed tables
  */
-function _correctMass(m) {
+function getMassTablePosition(mass) {
   const min = 130;
   const max = 250;
   const step = 10;
-  return Math.ceil(((m > max ? max : m) - min) / step);
+  return (Math.min(mass, max) - min) / step;
 }
 
 /**
@@ -604,7 +603,7 @@ function _getVmo() {
 }
 
 export class NXSpeeds {
-  private readonly cm = _correctMass(this.m);
+  private readonly cm = Math.ceil(getMassTablePosition(this.m));
   public vs = vs[this.fPos][this.cm]();
   public vls = (this.isTo ? vlsTo : vls)[this.fPos][this.cm]();
   public readonly vapp = this.vls + _addWindComponent(this.wind);
@@ -638,7 +637,7 @@ export class NXSpeeds {
 }
 
 export class NXSpeedsApp {
-  private readonly cm = _correctMass(this.m);
+  private readonly cm = Math.ceil(getMassTablePosition(this.m));
   public readonly vls = vls[this.isConf3 ? 3 : 4][this.cm]();
   public readonly vapp = this.vls + NXSpeedsUtils.addWindComponent(this.wind / 3);
   public readonly f = f[this.cm]();
@@ -753,13 +752,19 @@ export class NXSpeedsUtils {
   }
 
   /**
-   * Get Vs1g for the given config
+   * Get VS1g for the flap configuration, interpolated by weight.
    *
    * @param {number} mass mass of the aircraft in tons
    * @param {number} conf 0 - Clean config, 1 - Config 1 + F, 2 - Config 2, 3 - Config 3, 4 - Config Full, 5 - Config 1.
    * @param {boolean} gearDown true if the gear is down
    */
   static getVs1g(mass, conf, gearDown) {
-    return vs[conf][_correctMass(mass)]();
+    const position = Math.max(0, getMassTablePosition(mass));
+    const lowerIndex = Math.floor(position);
+    const upperIndex = Math.ceil(position);
+    const stallSpeeds = vs[conf];
+    const lowerSpeed = stallSpeeds[lowerIndex]();
+    const upperSpeed = stallSpeeds[upperIndex]();
+    return lowerSpeed + (upperSpeed - lowerSpeed) * (position - lowerIndex);
   }
 }
