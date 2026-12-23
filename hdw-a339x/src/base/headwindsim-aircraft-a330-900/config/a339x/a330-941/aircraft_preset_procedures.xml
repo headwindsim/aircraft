@@ -459,13 +459,22 @@ The StepType also defines if the step is executed in normal mode, expedited mode
             <Action>1 (&gt;K:TURBINE_IGNITION_SWITCH_SET1) 1 (&gt;K:TURBINE_IGNITION_SWITCH_SET2)</Action>
         </Step>
 
-        <Step Name="APU Bleed Off" Type="STEP" Delay="2000">
-            <Condition>(L:A32NX_OVHD_PNEU_APU_BLEED_PB_IS_ON) 0 ==</Condition>
-            <Action>0 (&gt;L:A32NX_OVHD_PNEU_APU_BLEED_PB_IS_ON)</Action>
+        <!-- After engine start, confirm bleed is off and both engine generators are supplying
+             power before switching off the APU. Check the master switch during APU cooldown. -->
+        <Step Name="APU Bleed Off" Type="COND" Delay="2000">
+            <Condition>
+                (L:A32NX_OVHD_PNEU_APU_BLEED_PB_IS_ON) !
+                if{ 1 } els{ 0 (&gt;L:A32NX_OVHD_PNEU_APU_BLEED_PB_IS_ON, Bool) 0 }
+            </Condition>
         </Step>
-        <Step Name="APU Master Off" Type="STEP" Delay="2000">
-            <Condition>(L:A32NX_OVHD_APU_MASTER_SW_PB_IS_ON) 0 ==</Condition>
-            <Action>0 (&gt;L:A32NX_OVHD_APU_MASTER_SW_PB_IS_ON)</Action>
+        <Step Name="APU Master Off" Type="COND" Delay="2000">
+            <Condition>
+                (L:A32NX_ELEC_CONTACTOR_9XU1_IS_CLOSED) (L:A32NX_ELEC_CONTACTOR_9XU2_IS_CLOSED) &amp;&amp;
+                if{
+                    (L:A32NX_OVHD_APU_MASTER_SW_PB_IS_ON) !
+                    if{ 1 } els{ 0 (&gt;L:A32NX_OVHD_APU_MASTER_SW_PB_IS_ON, Bool) 0 }
+                } els{ 0 }
+            </Condition>
         </Step>
         <Step Name="Spoiler Arm" Type="STEP" Delay="2000">
             <Condition>(L:A32NX_SPOILERS_ARMED) 1 ==</Condition>
