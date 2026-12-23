@@ -505,7 +505,7 @@
    };
 
    const [temperatureUnit, setTemperatureUnit] = usePersistentProperty(
-@@ -641,453 +679,473 @@ export const TakeoffWidget = () => {
+@@ -641,453 +679,475 @@ export const TakeoffWidget = () => {
      return undefined;
    };
 
@@ -863,6 +863,7 @@
 +                        value={getVariableUnitDisplayValue(runwayToda, distanceUnit, 'ft', Units.metreToFoot)}
 +                        placeholder="Same as TORA"
 +                        min={0}
++                        decimalPrecision={0}
                          number
 +                        onChange={(value) => handleDeclaredDistanceChange('runwayToda', value)}
                        />
@@ -898,6 +899,7 @@
 +                        value={getVariableUnitDisplayValue(runwayAsda, distanceUnit, 'ft', Units.metreToFoot)}
 +                        placeholder="Same as TORA"
 +                        min={0}
++                        decimalPrecision={0}
                          number
 +                        onChange={(value) => handleDeclaredDistanceChange('runwayAsda', value)}
                        />
