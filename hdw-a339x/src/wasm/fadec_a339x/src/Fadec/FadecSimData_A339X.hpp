@@ -213,6 +213,8 @@ class FadecSimData_A339X {
   NamedVariablePtr packsState[2];
   NamedVariablePtr refuelRate;
   NamedVariablePtr refuelStartedByUser;
+  NamedVariablePtr fastForwardFuelRequest;
+  NamedVariablePtr fastForwardFuelTargetKg;
   NamedVariablePtr startState;
   NamedVariablePtr thrustLimitClimb;
   NamedVariablePtr thrustLimitFlex;
@@ -356,6 +358,9 @@ class FadecSimData_A339X {
     wingAntiIce         = dm->make_named_var("A32NX_PNEU_WING_ANTI_ICE_SYSTEM_ON", UNITS.Number, AUTO_READ);
     refuelRate          = dm->make_named_var("A32NX_EFB_REFUEL_RATE_SETTING", UNITS.Number, AUTO_READ);
     refuelStartedByUser = dm->make_named_var("A32NX_REFUEL_STARTED_BY_USR", UNITS.Number, AUTO_READ);
+    // Keep the shared MCDU variable names without the framework's default A32NX_ prefix.
+    fastForwardFuelRequest = dm->make_named_var("A339X_FAST_FORWARD_FUEL_REQUEST", UNITS.Number, AUTO_READ_WRITE, 0, 0, true);
+    fastForwardFuelTargetKg = dm->make_named_var("A339X_FAST_FORWARD_FUEL_TARGET_KG", UNITS.Number, AUTO_READ, 0, 0, true);
     airlinerToFlexTemp  = dm->make_named_var("A32NX_AIRLINER_TO_FLEX_TEMP", UNITS.Number, AUTO_READ);
     apuRpmPercent       = dm->make_named_var("A32NX_APU_N_RAW", UNITS.Number, AUTO_READ);
 
