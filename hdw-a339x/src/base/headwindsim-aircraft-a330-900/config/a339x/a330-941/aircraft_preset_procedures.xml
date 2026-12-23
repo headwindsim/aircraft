@@ -49,29 +49,31 @@ The StepType also defines if the step is executed in normal mode, expedited mode
     <!-- ================================================================================================= -->
     <Procedure Name="POWERUP_CONFIG_ON">
         <!-- SOP: PRELIMINARY COCKPIT PREPARATION -->
-        <Step Name="BAT1 On" Type="STEP" Delay="1000">
-            <Condition>(L:A32NX_OVHD_ELEC_BAT_1_PB_IS_AUTO)</Condition>
-            <Action>1 (>L:A32NX_OVHD_ELEC_BAT_1_PB_IS_AUTO)</Action>
-        </Step>
-        <Step Name="BAT2 On" Type="STEP" Delay="3000">
-            <Condition>(L:A32NX_OVHD_ELEC_BAT_2_PB_IS_AUTO)</Condition>
-            <Action>1 (>L:A32NX_OVHD_ELEC_BAT_2_PB_IS_AUTO)</Action>
-        </Step>
-        <Step Name="EXT PWR On" Type="STEP" Delay="3000">
+        <!-- In MSFS 2024 a single switch write can leave a battery off or the APU unstarted.
+             Return 0 after writing so the preset checks the switch again after the delay. -->
+        <Step Name="BAT1 On" Type="COND" Delay="1000">
             <Condition>
-                (L:A32NX_OVHD_APU_MASTER_SW_PB_IS_ON) (L:A32NX_OVHD_APU_MASTER_SW_PB_IS_ON) &amp;&amp;
+                (L:A32NX_OVHD_ELEC_BAT_1_PB_IS_AUTO, Bool) if{ 1 } els{ 1 (&gt;L:A32NX_OVHD_ELEC_BAT_1_PB_IS_AUTO, Bool) 0 }
+            </Condition>
+        </Step>
+        <Step Name="BAT2 On" Type="COND" Delay="3000">
+            <Condition>
+                (L:A32NX_OVHD_ELEC_BAT_2_PB_IS_AUTO, Bool) if{ 1 } els{ 1 (&gt;L:A32NX_OVHD_ELEC_BAT_2_PB_IS_AUTO, Bool) 0 }
+            </Condition>
+        </Step>
+        <!-- Request ground power only when available. If AC 1 stays dark, start the APU below. -->
+        <Step Name="EXT PWR On" Type="COND" Delay="3000">
+            <Condition>
+                (L:A32NX_EXT_PWR_AVAIL:1) !
+                (L:A32NX_OVHD_APU_START_PB_IS_AVAILABLE) ||
                 (L:A32NX_ENGINE_STATE:1) 1 == ||
                 (L:A32NX_ENGINE_STATE:2) 1 == ||
                 (L:A32NX_OVHD_ELEC_EXT_PWR_PB_IS_ON) ||
+                if{ 1 } els{ 1 (&gt;L:A32NX_OVHD_ELEC_EXT_PWR_PB_IS_ON, Bool) 0 }
             </Condition>
-            <Action>
-                (L:A32NX_OVHD_ELEC_EXT_PWR_PB_IS_ON) ! if{
-                1 (>L:A32NX_OVHD_ELEC_EXT_PWR_PB_IS_ON)
-                }
-            </Action>
         </Step>
 
-        <!-- if no Ext Pwr is available we start the APU here with a bat only fire test -->
+        <!-- Without AC power, run the APU fire test on batteries before starting the APU. -->
         <Step Name="APU Fire Test On" Type="PROC" Delay="2000">
             <Condition>(L:A32NX_ELEC_AC_1_BUS_IS_POWERED) (L:A32NX_AIRCRAFT_PRESET_FIRE_TEST_APU_DONE) ||</Condition>
             <Action>1 (>L:A32NX_FIRE_TEST_APU)</Action>
@@ -80,13 +82,18 @@ The StepType also defines if the step is executed in normal mode, expedited mode
             <Condition>(L:A32NX_ELEC_AC_1_BUS_IS_POWERED) (L:A32NX_AIRCRAFT_PRESET_FIRE_TEST_APU_DONE) ||</Condition>
             <Action>0 (>L:A32NX_FIRE_TEST_APU) 1 (>L:A32NX_AIRCRAFT_PRESET_FIRE_TEST_APU_DONE)</Action>
         </Step>
-        <Step Name="APU Master On" Type="NOEX" Delay="2000">
-            <Condition>(L:A32NX_ELEC_AC_1_BUS_IS_POWERED)</Condition>
-            <Action>1 (>L:A32NX_OVHD_APU_MASTER_SW_PB_IS_ON)</Action>
+        <Step Name="APU Master On" Type="COND" Delay="2000">
+            <Condition>
+                (L:A32NX_ELEC_AC_1_BUS_IS_POWERED) (L:A32NX_OVHD_APU_MASTER_SW_PB_IS_ON) ||
+                if{ 1 } els{ 1 (&gt;L:A32NX_OVHD_APU_MASTER_SW_PB_IS_ON, Bool) 0 }
+            </Condition>
         </Step>
-        <Step Name="APU Start On" Type="STEP" Delay="1000">
-            <Condition>(L:A32NX_OVHD_APU_MASTER_SW_PB_IS_ON) ! (L:A32NX_OVHD_APU_START_PB_IS_AVAILABLE) ||</Condition>
-            <Action>1 (>L:A32NX_OVHD_APU_START_PB_IS_ON)</Action>
+        <Step Name="APU Start On" Type="COND" Delay="1000">
+            <Condition>
+                (L:A32NX_OVHD_APU_MASTER_SW_PB_IS_ON) ! (L:A32NX_OVHD_APU_START_PB_IS_AVAILABLE) ||
+                (L:A32NX_OVHD_APU_START_PB_IS_ON) ||
+                if{ 1 } els{ 1 (&gt;L:A32NX_OVHD_APU_START_PB_IS_ON, Bool) 0 }
+            </Condition>
         </Step>
 
         <!-- Wait until power is available from any source (ext or APU) -->
@@ -149,6 +156,8 @@ The StepType also defines if the step is executed in normal mode, expedited mode
         </Step>
 
         <!-- For the fire tests, the FWC needs to be initialized -->
+        <!-- Ready for Taxi shows 37% here (29/78). Powered buses alone do not confirm FWC startup.
+             Keep waiting for the flight phase published by the FWC before running the fire tests. -->
         <!-- The correct variables to wait for are: A32NX_FWS_FWC_1_NORMAL and A32NX_FWS_FWC_2_NORMAL. -->
         <!-- Alternatively, A32NX_FWC_FLIGHT_PHASE can be used  for this specific purpose. -->
         <Step Name="Await FWC Init" Type="COND" Delay="5000">
@@ -170,16 +179,19 @@ The StepType also defines if the step is executed in normal mode, expedited mode
             <Action>0 (>L:A32NX_FIRE_TEST_APU) 1 (>L:A32NX_AIRCRAFT_PRESET_FIRE_TEST_APU_DONE)</Action>
         </Step>
 
-        <Step Name="APU Master On" Type="STEP" Delay="3000">
+        <Step Name="APU Master On" Type="COND" Delay="3000">
             <Condition>
-                (L:A32NX_ENGINE_STATE:1) 1 == (L:A32NX_ENGINE_STATE:2) 1 == &amp;&amp;
-                (L:A32NX_OVHD_APU_MASTER_SW_PB_IS_ON) 1 == ||
+                (L:A32NX_ELEC_CONTACTOR_9XU1_IS_CLOSED) (L:A32NX_ELEC_CONTACTOR_9XU2_IS_CLOSED) &amp;&amp;
+                (L:A32NX_OVHD_APU_MASTER_SW_PB_IS_ON) ||
+                if{ 1 } els{ 1 (&gt;L:A32NX_OVHD_APU_MASTER_SW_PB_IS_ON, Bool) 0 }
             </Condition>
-            <Action>1 (>L:A32NX_OVHD_APU_MASTER_SW_PB_IS_ON)</Action>
         </Step>
-        <Step Name="APU Start On" Type="STEP" Delay="1000">
-            <Condition>(L:A32NX_OVHD_APU_MASTER_SW_PB_IS_ON) ! (L:A32NX_OVHD_APU_START_PB_IS_AVAILABLE) ||</Condition>
-            <Action>1 (>L:A32NX_OVHD_APU_START_PB_IS_ON)</Action>
+        <Step Name="APU Start On" Type="COND" Delay="1000">
+            <Condition>
+                (L:A32NX_OVHD_APU_MASTER_SW_PB_IS_ON) ! (L:A32NX_OVHD_APU_START_PB_IS_AVAILABLE) ||
+                (L:A32NX_OVHD_APU_START_PB_IS_ON) ||
+                if{ 1 } els{ 1 (&gt;L:A32NX_OVHD_APU_START_PB_IS_ON, Bool) 0 }
+            </Condition>
         </Step>
 
         <Step Name="ENG 1 Fire Test On" Type="PROC" Delay="2000">
@@ -199,16 +211,26 @@ The StepType also defines if the step is executed in normal mode, expedited mode
             <Action>0 (>L:A32NX_FIRE_TEST_ENG2) 1 (>L:A32NX_AIRCRAFT_PRESET_FIRE_TEST_ENG2_DONE)</Action>
         </Step>
 
+        <!-- An off APU master used to let the preset drop ground power with no replacement.
+             Unless both engine generator contactors (9XU1 and 9XU2) are closed, require an
+             available APU with its generator selected and normal voltage and frequency.
+             External power has priority, so the APU contactor can still be open here. -->
         <Step Name="Await APU Avail" Type="COND" Delay="2000">
-            <Condition>(L:A32NX_OVHD_APU_MASTER_SW_PB_IS_ON) ! (L:A32NX_OVHD_APU_START_PB_IS_AVAILABLE) ||</Condition>
+            <Condition>
+                (L:A32NX_ELEC_CONTACTOR_9XU1_IS_CLOSED) (L:A32NX_ELEC_CONTACTOR_9XU2_IS_CLOSED) &amp;&amp;
+                (L:A32NX_OVHD_APU_START_PB_IS_AVAILABLE)
+                (A:APU GENERATOR SWITCH:1, Bool) &amp;&amp;
+                (L:A32NX_ELEC_APU_GEN_1_POTENTIAL_NORMAL) &amp;&amp;
+                (L:A32NX_ELEC_APU_GEN_1_FREQUENCY_NORMAL) &amp;&amp; ||
+            </Condition>
         </Step>
 
-        <Step Name="APU Bleed On" Type="STEP" Delay="1000">
+        <Step Name="APU Bleed On" Type="COND" Delay="1000">
             <Condition>
                 (L:A32NX_OVHD_APU_MASTER_SW_PB_IS_ON) !
                 (L:A32NX_OVHD_PNEU_APU_BLEED_PB_IS_ON) ||
+                if{ 1 } els{ 1 (&gt;L:A32NX_OVHD_PNEU_APU_BLEED_PB_IS_ON, Bool) 0 }
             </Condition>
-            <Action>1 (>L:A32NX_OVHD_PNEU_APU_BLEED_PB_IS_ON)</Action>
         </Step>
 
     </Procedure>
@@ -303,9 +325,17 @@ The StepType also defines if the step is executed in normal mode, expedited mode
     <!-- ================================================================================================= -->
     <Procedure Name="PUSHBACK_CONFIG_ON">
         <!-- SOP: BEFORE PUSHBACK AND START -->
-        <Step Name="EXT PWR Off" Type="STEP" Delay="3000">
-            <Condition>(L:A32NX_OVHD_ELEC_EXT_PWR_PB_IS_ON) !</Condition>
-            <Action>(L:A32NX_OVHD_ELEC_EXT_PWR_PB_IS_ON) if{ 0 (&gt;L:A32NX_OVHD_ELEC_EXT_PWR_PB_IS_ON) }</Action>
+        <!-- Confirm the physical transfer after releasing EXT PWR. The pushbutton can be off
+             before the external power contactor (3XG) opens and both AC buses are supplied. -->
+        <Step Name="EXT PWR Off" Type="COND" Delay="500">
+            <Condition>
+                (L:A32NX_OVHD_ELEC_EXT_PWR_PB_IS_ON) if{
+                    0 (&gt;L:A32NX_OVHD_ELEC_EXT_PWR_PB_IS_ON, Bool) 0
+                } els{
+                    (L:A32NX_ELEC_AC_1_BUS_IS_POWERED) (L:A32NX_ELEC_AC_2_BUS_IS_POWERED) &amp;&amp;
+                    (L:A32NX_ELEC_CONTACTOR_3XG_IS_CLOSED) ! &amp;&amp;
+                }
+            </Condition>
         </Step>
 
         <Step Name="Beacon On" Type="STEP" Delay="2000">
@@ -429,13 +459,22 @@ The StepType also defines if the step is executed in normal mode, expedited mode
             <Action>1 (&gt;K:TURBINE_IGNITION_SWITCH_SET1) 1 (&gt;K:TURBINE_IGNITION_SWITCH_SET2)</Action>
         </Step>
 
-        <Step Name="APU Bleed Off" Type="STEP" Delay="2000">
-            <Condition>(L:A32NX_OVHD_PNEU_APU_BLEED_PB_IS_ON) 0 ==</Condition>
-            <Action>0 (&gt;L:A32NX_OVHD_PNEU_APU_BLEED_PB_IS_ON)</Action>
+        <!-- After engine start, confirm bleed is off and both engine generators are supplying
+             power before switching off the APU. Check the master switch during APU cooldown. -->
+        <Step Name="APU Bleed Off" Type="COND" Delay="2000">
+            <Condition>
+                (L:A32NX_OVHD_PNEU_APU_BLEED_PB_IS_ON) !
+                if{ 1 } els{ 0 (&gt;L:A32NX_OVHD_PNEU_APU_BLEED_PB_IS_ON, Bool) 0 }
+            </Condition>
         </Step>
-        <Step Name="APU Master Off" Type="STEP" Delay="2000">
-            <Condition>(L:A32NX_OVHD_APU_MASTER_SW_PB_IS_ON) 0 ==</Condition>
-            <Action>0 (&gt;L:A32NX_OVHD_APU_MASTER_SW_PB_IS_ON)</Action>
+        <Step Name="APU Master Off" Type="COND" Delay="2000">
+            <Condition>
+                (L:A32NX_ELEC_CONTACTOR_9XU1_IS_CLOSED) (L:A32NX_ELEC_CONTACTOR_9XU2_IS_CLOSED) &amp;&amp;
+                if{
+                    (L:A32NX_OVHD_APU_MASTER_SW_PB_IS_ON) !
+                    if{ 1 } els{ 0 (&gt;L:A32NX_OVHD_APU_MASTER_SW_PB_IS_ON, Bool) 0 }
+                } els{ 0 }
+            </Condition>
         </Step>
         <Step Name="Spoiler Arm" Type="STEP" Delay="2000">
             <Condition>(L:A32NX_SPOILERS_ARMED) 1 ==</Condition>
