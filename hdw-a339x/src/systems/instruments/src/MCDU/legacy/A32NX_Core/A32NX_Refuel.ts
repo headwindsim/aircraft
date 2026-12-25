@@ -7,6 +7,7 @@ import { NXUnits } from '@flybywiresim/fbw-sdk';
 // total refuel time for all fuel tank for A330 are roughly 33 minutes (1980 seconds) -> 1300 seconds wing + 680 seconds center
 const WING_FUELRATE_GAL_SEC = 18.5523; // 2 * (inner + outer wing fuel)/ 1300 seconds = 2 * (11095 + 964)/1300
 const CENTER_MODIFIER = 1.00075; // (center + trim)/680 seconds / WING_FUELRATE_GAL_SEC = 12625/680 /18.5523
+const TANK_TOLERANCE_GAL = 0.001;
 enum RefuelRateNumeric {
   REAL = 0,
   FAST = 1,
@@ -25,9 +26,7 @@ export class A32NX_Refuel {
     const LOutCurrentSimVar = SimVar.GetSimVarValue('FUEL TANK LEFT AUX QUANTITY', 'Gallons');
     const RInnCurrentSimVar = SimVar.GetSimVarValue('FUEL TANK RIGHT MAIN QUANTITY', 'Gallons');
     const ROutCurrentSimVar = SimVar.GetSimVarValue('FUEL TANK RIGHT AUX QUANTITY', 'Gallons');
-    const total = Math.round(
-      Math.max(LInnCurrentSimVar + LOutCurrentSimVar + RInnCurrentSimVar + ROutCurrentSimVar + centerCurrentSimVar, 0),
-    );
+    const total = Math.max(LInnCurrentSimVar + LOutCurrentSimVar + RInnCurrentSimVar + ROutCurrentSimVar + centerCurrentSimVar, 0);
     const totalConverted = Math.round(NXUnits.kgToUser(total * fuelWeight));
     SimVar.SetSimVarValue('L:A32NX_REFUEL_STARTED_BY_USR', 'Bool', false);
     SimVar.SetSimVarValue('L:A32NX_FUEL_TOTAL_DESIRED', 'Number', total);
@@ -84,6 +83,18 @@ export class A32NX_Refuel {
     const LOutTarget = LOutTargetSimVar;
     const RInnTarget = RInnTargetSimVar;
     const ROutTarget = ROutTargetSimVar;
+    // FADEC accepts new tank quantities while the refuel flag is set. Wait for simulator readback
+    // before clearing it, allowing for single-precision gallons even at full tank capacity.
+    if (
+      Math.abs(centerCurrent - centerTarget) < TANK_TOLERANCE_GAL &&
+      Math.abs(LInnCurrent - LInnTarget) < TANK_TOLERANCE_GAL &&
+      Math.abs(LOutCurrent - LOutTarget) < TANK_TOLERANCE_GAL &&
+      Math.abs(RInnCurrent - RInnTarget) < TANK_TOLERANCE_GAL &&
+      Math.abs(ROutCurrent - ROutTarget) < TANK_TOLERANCE_GAL
+    ) {
+      SimVar.SetSimVarValue('L:A32NX_REFUEL_STARTED_BY_USR', 'Bool', false);
+      return;
+    }
     if (refuelRate === RefuelRateNumeric.INSTANT) {
       SimVar.SetSimVarValue('FUEL TANK CENTER QUANTITY', 'Gallons', centerTarget);
       SimVar.SetSimVarValue('FUEL TANK LEFT MAIN QUANTITY', 'Gallons', LInnTarget);
@@ -172,17 +183,6 @@ export class A32NX_Refuel {
           return;
         }
       }
-    }
-
-    if (
-      parseInt(centerCurrent) === parseInt(centerTarget) &&
-      parseInt(LInnCurrent) === parseInt(LInnTarget) &&
-      parseInt(LOutCurrent) === parseInt(LOutTarget) &&
-      parseInt(RInnCurrent) === parseInt(RInnTarget) &&
-      parseInt(ROutCurrent) === parseInt(ROutTarget)
-    ) {
-      // DONE FUELING
-      SimVar.SetSimVarValue('L:A32NX_REFUEL_STARTED_BY_USR', 'Bool', false);
     }
   }
 }

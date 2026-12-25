@@ -70,7 +70,8 @@ class EngineControl_A339X {
   // additional constants
   static constexpr int    MAX_OIL             = 200;
   static constexpr int    MIN_OIL             = 140;
-  static constexpr double FUEL_RATE_THRESHOLD = 661;  // lbs/sec for determining fuel ui tampering
+  static constexpr double FUEL_RATE_THRESHOLD = 661;  // US gal/s for detecting UI fuel changes
+  static constexpr double REFUEL_INTERVAL_SECONDS = 0.150;  // MCDU Refuel update interval
 
   /**
    * @enum EngineState

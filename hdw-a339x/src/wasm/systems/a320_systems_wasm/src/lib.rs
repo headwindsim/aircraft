@@ -36,6 +36,21 @@ use systems_wasm::aspects::ExecuteOn;
 use systems_wasm::{MsfsSimulationBuilder, Variable};
 use trimmable_horizontal_stabilizer::trimmable_horizontal_stabilizer;
 
+// GSX Pro reports state 7 while completing. Keep the payload driver in
+// Performing until Completed and never pass unknown values into its enum.
+thread_local! {
+    static BOARDING: msfs::legacy::NamedVariable = msfs::legacy::NamedVariable::from("FSDT_GSX_BOARDING_STATE");
+    static DEBOARDING: msfs::legacy::NamedVariable = msfs::legacy::NamedVariable::from("FSDT_GSX_DEBOARDING_STATE");
+}
+
+fn payload_state(value: f64) -> f64 {
+    match value as u8 {
+        1..=6 => value,
+        7 => 5.,
+        _ => 0.,
+    }
+}
+
 #[msfs::gauge(name=systems)]
 async fn systems(mut gauge: msfs::Gauge) -> Result<(), Box<dyn Error>> {
     let mut sim_connect = gauge.open_simconnect("systems")?;
@@ -338,6 +353,7 @@ async fn systems(mut gauge: msfs::Gauge) -> Result<(), Box<dyn Error>> {
     .provides_aircraft_variable("INTERACTIVE POINT OPEN", "Percent", 1)?
     .provides_aircraft_variable("INTERACTIVE POINT OPEN", "Percent", 2)?
     .provides_aircraft_variable("INTERACTIVE POINT OPEN", "Percent", 3)?
+    .provides_aircraft_variable("INTERACTIVE POINT OPEN", "Percent", 4)?
     .provides_aircraft_variable("KOHLSMAN SETTING MB", "Millibars", 1)?
     .provides_aircraft_variable("LIGHT BEACON", "Bool", 0)?
     .provides_aircraft_variable("LIGHT BEACON ON", "Bool", 0)?
@@ -398,8 +414,6 @@ async fn systems(mut gauge: msfs::Gauge) -> Result<(), Box<dyn Error>> {
     .provides_aircraft_variable("NAV RADIAL ERROR", "degree", 3)?
     .provides_aircraft_variable("NAV GLIDE SLOPE ERROR", "degree", 3)?
     .provides_aircraft_variable("NAV FREQUENCY", "Hz", 3)?
-    .provides_named_variable("FSDT_GSX_BOARDING_STATE")?
-    .provides_named_variable("FSDT_GSX_DEBOARDING_STATE")?
     .provides_named_variable("FSDT_GSX_NUMPASSENGERS_BOARDING_TOTAL")?
     .provides_named_variable("FSDT_GSX_NUMPASSENGERS_DEBOARDING_TOTAL")?
     .provides_named_variable("FSDT_GSX_BOARDING_CARGO_PERCENT")?
@@ -440,11 +454,27 @@ async fn systems(mut gauge: msfs::Gauge) -> Result<(), Box<dyn Error>> {
             Variable::aspect("OVHD_ELEC_ENG_GEN_2_PB_IS_ON"),
         );
 
+        // The model and gsx.cfg use one exit (5) for both cargo doors.
+        for request in ["FWD_DOOR_CARGO_OPEN_REQ", "AFT_DOOR_CARGO_OPEN_REQ"] {
+            builder.map(
+                ExecuteOn::PreTick,
+                Variable::aircraft("INTERACTIVE POINT OPEN", "Percent", 4),
+                |value| if value > 0. { 1. } else { 0. },
+                Variable::aspect(request),
+            );
+        }
+
         builder.map(
             ExecuteOn::PreTick,
-            Variable::aircraft("INTERACTIVE POINT OPEN", "Position", 2),
-            |value| if value > 0. { 1. } else { 0. },
-            Variable::aspect("FWD_DOOR_CARGO_OPEN_REQ"),
+            Variable::named("GSX_PAYLOAD_SYNC_ENABLED"),
+            |enabled| if enabled > 0. { BOARDING.with(|v| payload_state(v.get_value())) } else { 0. },
+            Variable::aspect("FSDT_GSX_BOARDING_STATE"),
+        );
+        builder.map(
+            ExecuteOn::PreTick,
+            Variable::named("GSX_PAYLOAD_SYNC_ENABLED"),
+            |enabled| if enabled > 0. { DEBOARDING.with(|v| payload_state(v.get_value())) } else { 0. },
+            Variable::aspect("FSDT_GSX_DEBOARDING_STATE"),
         );
 
         Ok(())

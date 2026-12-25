@@ -234,7 +234,14 @@ export const A339Payload: React.FC<PayloadProps> = ({
   const [gsxBoardingState] = useSimVar('L:FSDT_GSX_BOARDING_STATE', 'Number', 227);
   const [gsxDeBoardingState] = useSimVar('L:FSDT_GSX_DEBOARDING_STATE', 'Number', 229);
   const gsxInProgress = () =>
-    (gsxDeBoardingState >= 4 && gsxDeBoardingState < 6) || (gsxBoardingState >= 4 && gsxBoardingState < 6);
+    gsxPayloadSyncEnabled === 1 && ([4, 5, 7].includes(gsxDeBoardingState) || [4, 5, 7].includes(gsxBoardingState));
+
+  // Also cover seat-map edits and existing plans when sync is enabled.
+  useEffect(() => {
+    if (gsxPayloadSyncEnabled && !gsxInProgress() && totalPaxDesired >= 0 && totalPaxDesired <= maxPax) {
+      setGsxNumPassengers(totalPaxDesired);
+    }
+  }, [gsxPayloadSyncEnabled, totalPaxDesired, gsxBoardingState, gsxDeBoardingState]);
   const gsxStates = {
     AVAILABLE: 1,
     NOT_AVAILABLE: 2,
@@ -262,7 +269,7 @@ export const A339Payload: React.FC<PayloadProps> = ({
     } else {
       setPaxBagWeight(Units.poundToKilogram(simbriefBagWeight));
       setPaxWeight(Units.poundToKilogram(simbriefPaxWeight));
-      setTargetPax(simbriefPax);
+      setTargetPax(Math.min(simbriefPax, maxPax));
       setTargetCargo(simbriefBag, Units.poundToKilogram(simbriefFreight), Units.poundToKilogram(simbriefBagWeight));
     }
   };
@@ -287,9 +294,8 @@ export const A339Payload: React.FC<PayloadProps> = ({
 
   const setTargetPax = useCallback(
     (numOfPax: number) => {
-      setGsxNumPassengers(numOfPax);
-
-      if (numOfPax === totalPaxDesired || numOfPax > maxPax || numOfPax < 0) return;
+      if (!Number.isInteger(numOfPax) || numOfPax > maxPax || numOfPax < 0) return;
+      if (numOfPax === totalPaxDesired) return;
 
       let paxRemaining = numOfPax;
 
@@ -540,7 +546,7 @@ export const A339Payload: React.FC<PayloadProps> = ({
           break;
       }
     }
-  }, [gsxDeBoardingState]);
+  }, [gsxDeBoardingState, gsxPayloadSyncEnabled]);
 
   useEffect(() => {
     let simbriefStatus = false;
