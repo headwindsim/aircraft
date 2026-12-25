@@ -5242,7 +5242,7 @@ export class PseudoFWC {
       codesToReturn: ['240060001'],
       memoInhibit: () => false,
       failure: 1,
-      sysPage: EcamSysPage.ELECAC,
+      sysPage: EcamSysPage.ELECDC,
       side: 'LEFT',
     },
     2400610: {
@@ -5253,7 +5253,7 @@ export class PseudoFWC {
       codesToReturn: ['240061001'],
       memoInhibit: () => false,
       failure: 1,
-      sysPage: EcamSysPage.ELECAC,
+      sysPage: EcamSysPage.ELECDC,
       side: 'LEFT',
     },
     2400620: {
