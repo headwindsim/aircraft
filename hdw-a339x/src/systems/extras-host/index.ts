@@ -13,7 +13,6 @@ import {
   GroundSupportPublisher,
   isMsfs2024,
   GsxSimVarPublisher,
-  GsxSyncA32NX,
   MsfsElectricsPublisher,
   MsfsFlightModelPublisher,
   MsfsMiscPublisher,
@@ -24,6 +23,7 @@ import {
 } from '@flybywiresim/fbw-sdk';
 import { PushbuttonCheck } from 'extras-host/modules/pushbutton_check/PushbuttonCheck';
 import { FlightPlanAsoboSync } from 'extras-host/modules/flightplan_sync/FlightPlanAsoboSync';
+import { GsxSyncA339X } from './modules/gsx/GsxSyncA339X';
 import { A339XKeyInterceptor } from './modules/key_interceptor/KeyInterceptor';
 import { VersionCheck } from './modules/version_check/VersionCheck';
 import { AircraftSync } from './modules/aircraft_sync/AircraftSync';
@@ -106,7 +106,7 @@ class ExtrasHost extends BaseInstrument {
     SimVar.SetSimVarValue('L:A32NX_FCU_EFIS_R_BARO_IS_INHG', 'bool', !isHpa);
   });
 
-  private readonly gsxSync = new GsxSyncA32NX(this.bus);
+  private readonly gsxSync = new GsxSyncA339X(this.bus);
 
   /**
    * "mainmenu" = 0

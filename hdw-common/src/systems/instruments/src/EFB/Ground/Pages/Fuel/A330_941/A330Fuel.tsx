@@ -179,21 +179,15 @@ export const A330Fuel: React.FC<FuelProps> = ({
   const currentWingFuel = () => round(Math.max(LInnCurrent + LOutCurrent + RInnCurrent + ROutCurrent, 0));
   const targetWingFuel = () => round(Math.max(LInnTarget + LOutTarget + RInnTarget + ROutTarget, 0));
   const convertToGallon = (curr: number) => curr * (1 / convertUnit) * (1 / galToKg);
-  const totalCurrentGallon = () =>
-    round(Math.max(LInnCurrent + LOutCurrent + RInnCurrent + ROutCurrent + centerCurrent, 0));
+  const totalCurrentGallon = () => Math.max(LInnCurrent + LOutCurrent + RInnCurrent + ROutCurrent + centerCurrent, 0);
+  const totalCurrent = () => convertFuelValue(totalCurrentGallon());
+  const tanksAtTarget = [
+    LInnCurrent - LInnTarget, RInnCurrent - RInnTarget, LOutCurrent - LOutTarget,
+    ROutCurrent - ROutTarget, centerCurrent - centerTarget,
+  ].every((delta) => Math.abs(delta) < 0.001);
 
-  const totalCurrent = () => {
-    if (round(totalTarget) === totalCurrentGallon()) {
-      return inputValue;
-    }
-    const val = round(totalCurrentGallon() * getFuelMultiplier());
-    if (centerCurrent > 0 && centerCurrent < CENTER_TANK_GALLONS) {
-      return round(val + convertUnit);
-    }
-    return val;
-  };
-
-  const formatRefuelStatusLabel = useCallback(() => {
+  const formatRefuelStatusLabel = () => {
+    if (!refuelStartedByUser && tanksAtTarget) return `(${t('Ground.Fuel.Completed')})`;
     if (isRefuelAllowed()) {
       if (refuelStartedByUser) {
         return totalTarget > totalCurrentGallon()
@@ -201,9 +195,6 @@ export const A330Fuel: React.FC<FuelProps> = ({
           : `(${t('Ground.Fuel.Defueling')}...)`;
       }
 
-      if (isDesiredEqualTo(totalCurrentGallon())) {
-        return `(${t('Ground.Fuel.Completed')})`;
-      }
 
       if (gsxFuelSyncEnabled === 1) {
         if (gsxRefuelActive()) {
@@ -218,31 +209,12 @@ export const A330Fuel: React.FC<FuelProps> = ({
     }
 
     return `(${t('Ground.Fuel.Unavailable')})`;
-  }, [
-    totalTarget,
-    LInnCurrent,
-    LOutCurrent,
-    RInnCurrent,
-    ROutCurrent,
-    centerCurrent,
-    refuelStartedByUser,
-    gsxFuelSyncEnabled,
-    gsxRefuelState,
-    refuelRate,
-  ]);
+  };
 
-  const formatRefuelStatusClass = useCallback(() => {
-    if (refuelStartedByUser) {
-      return totalTarget > totalCurrentGallon() ? 'text-green-500' : 'text-yellow-500';
-    }
-
-    if (isRefuelAllowed()) {
-      if (isDesiredEqualTo(totalCurrentGallon()) || !refuelStartedByUser) {
-        return 'text-theme-highlight';
-      }
-    }
-    return 'text-theme-accent';
-  }, [totalTarget, LInnCurrent, LOutCurrent, RInnCurrent, ROutCurrent, centerCurrent, refuelStartedByUser]);
+  const formatRefuelStatusClass = () => {
+    if (refuelStartedByUser) return totalTarget > totalCurrentGallon() ? 'text-green-500' : 'text-yellow-500';
+    return tanksAtTarget || isRefuelAllowed() ? 'text-theme-highlight' : 'text-theme-accent';
+  };
 
   const formatRefuelRateStatusClass = useCallback(
     (rate) => {
@@ -264,17 +236,8 @@ export const A330Fuel: React.FC<FuelProps> = ({
     return `linear-gradient(to top, var(--color-highlight) ${percent}%,#ffffff00 0%)`;
   };
 
-  const convertFuelValue = (curr: number) => round(round(Math.max(curr, 0)) * getFuelMultiplier());
-
-  const convertFuelValueCenter = (curr: number) => {
-    if (curr < 1) {
-      return 0;
-    }
-    if (curr === CENTER_TANK_GALLONS) {
-      return convertFuelValue(curr);
-    }
-    return round(convertFuelValue(curr) + convertUnit);
-  };
+  // Convert the unrounded tank quantity once. Do not substitute the requested load for a readback.
+  const convertFuelValue = (curr: number) => round(Math.max(curr, 0) * getFuelMultiplier());
 
   const setDesiredFuel = (fuel: number) => {
   	let remainingFuel = fuel;
@@ -357,7 +320,7 @@ export const A330Fuel: React.FC<FuelProps> = ({
       setInputValue(originalFuel);
     }
     if (fuel > TOTAL_FUEL_GALLONS) {
-      fuel = TOTAL_FUEL_GALLONS + 2;
+      fuel = TOTAL_FUEL_GALLONS;
     }
     setTotalTarget(fuel);
     setSliderValue((fuel / TOTAL_FUEL_GALLONS) * 100);
@@ -374,7 +337,7 @@ export const A330Fuel: React.FC<FuelProps> = ({
   };
 
   const calculateEta = () => {
-    if (round(totalTarget) === totalCurrentGallon() || refuelRate === RefuelRateSetting.INSTANT) {
+    if (tanksAtTarget || refuelRate === RefuelRateSetting.INSTANT) {
       // instant
       return ' 0';
     }
@@ -444,7 +407,7 @@ export const A330Fuel: React.FC<FuelProps> = ({
             capacity={CENTER_TANK_GALLONS}
             currentUnit={massUnitForDisplay}
             tankValue={centerTank()}
-            convertedFuelValue={convertFuelValueCenter(centerCurrent)}
+            convertedFuelValue={convertFuelValue(centerCurrent)}
             className="overflow-hidden rounded-2xl border-2 border-theme-accent"
             inlinedTitle
             width={420}
@@ -468,7 +431,7 @@ export const A330Fuel: React.FC<FuelProps> = ({
               capacity={OUTER_CELL_GALLONS}
               currentUnit={massUnitForDisplay}
               tankValue={outerCell()}
-              convertedFuelValue={convertFuelValueCenter(LOutCurrent)}
+              convertedFuelValue={convertFuelValue(LOutCurrent)}
             />
           </div>
           <div className="w-min divide-y divide-theme-accent overflow-hidden rounded-2xl border-2 border-theme-accent">
@@ -479,7 +442,7 @@ export const A330Fuel: React.FC<FuelProps> = ({
               capacity={INNER_CELL_GALLONS}
               currentUnit={massUnitForDisplay}
               tankValue={innerCell()}
-              convertedFuelValue={convertFuelValueCenter(RInnCurrent)}
+              convertedFuelValue={convertFuelValue(RInnCurrent)}
             />
             <TankReadoutWidget
               title={t('Ground.Fuel.RightOuterTank')}
@@ -488,7 +451,7 @@ export const A330Fuel: React.FC<FuelProps> = ({
               capacity={OUTER_CELL_GALLONS}
               currentUnit={massUnitForDisplay}
               tankValue={outerCell()}
-              convertedFuelValue={convertFuelValueCenter(ROutCurrent)}
+              convertedFuelValue={convertFuelValue(ROutCurrent)}
             />
           </div>
         </div>
