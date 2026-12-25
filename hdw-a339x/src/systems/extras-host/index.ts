@@ -96,7 +96,7 @@ class ExtrasHost extends BaseInstrument {
 
   private readonly flightPlanAsoboSync: FlightPlanAsoboSync | undefined;
 
-  /**interactionpoint 5 is GPU connection and 1 GPU in total */
+  // GPU A alone follows the MSFS/GSX service. A count of two would gang both cables.
   private readonly gpuManagement = new GPUManagement(this.bus, 5, 1);
 
   private readonly lightSync: LightSync = new LightSync(this.bus);
@@ -212,6 +212,17 @@ class ExtrasHost extends BaseInstrument {
     this.aircraftSync.update();
 
     this.backplane.onUpdate();
+
+    // The flyPad page can be unmounted when pushback starts.
+    if (
+      this.gameState === GameState.ingame &&
+      SimVar.GetSimVarValue('L:A32NX_EXT_PWR_AVAIL:2', 'bool') &&
+      (!SimVar.GetSimVarValue('SIM ON GROUND', 'bool') ||
+        SimVar.GetSimVarValue('GROUND VELOCITY', 'knots') > 0.3 ||
+        SimVar.GetSimVarValue('Pushback Attached', 'enum'))
+    ) {
+      SimVar.SetSimVarValue('L:A32NX_EXT_PWR_AVAIL:2', 'bool', false);
+    }
   }
 }
 

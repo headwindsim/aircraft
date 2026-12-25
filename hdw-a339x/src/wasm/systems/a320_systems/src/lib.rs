@@ -161,12 +161,8 @@ impl Aircraft for A320 {
             false, // Todo: fire detection system
             &self.apu_fire_overhead,
             self.pneumatic_overhead.apu_bleed_is_on(),
-            // This will be replaced when integrating the whole electrical system.
-            // For now we use the same logic as found in the JavaScript code; ignoring whether or not
-            // the engine generators are supplying electricity.
-            self.electrical_overhead.apu_generator_is_on()
-                && !(self.electrical_overhead.external_power_is_on()
-                    && self.electrical_overhead.external_power_is_available()),
+            // The previous distribution cycle determines generator load.
+            !self.electrical.apu_gen_contactor_open(),
             self.pneumatic.apu_bleed_air_valve(),
             self.fuel.left_inner_tank_has_fuel_remaining(),
         );
@@ -208,7 +204,7 @@ impl Aircraft for A320 {
             context,
             &self.landing_gear,
             self.hydraulic.gear_system(),
-            self.ext_pwr.output_potential().is_powered(),
+            self.ext_pwr.output_potential().is_powered() || self.electrical.ext_b_available(),
         );
 
         self.radio_altimeters.update(context);
