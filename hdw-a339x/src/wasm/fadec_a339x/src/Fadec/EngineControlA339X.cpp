@@ -763,7 +763,6 @@ void EngineControl_A339X::updateFuel(double deltaTimeSeconds) {
 
   const double fuelTotalActual = leftQuantity + rightQuantity + leftAuxQuantity + rightAuxQuantity + centerQuantity;    // Pounds
   const double fuelTotalPre    = fuelLeftPre + fuelRightPre + fuelAuxLeftPre + fuelAuxRightPre + fuelCenterPre;         // Pounds
-  const double deltaFuelRate   = (std::abs)(fuelTotalActual - fuelTotalPre) / (weightLbsPerGallon * deltaTimeSeconds);  // Pounds/ sec
 
   const EngineState engine1State = static_cast<EngineState>(simData.engineState[L]->get());
   const EngineState engine2State = static_cast<EngineState>(simData.engineState[R]->get());
@@ -827,6 +826,11 @@ void EngineControl_A339X::updateFuel(double deltaTimeSeconds) {
   const bool   isReadyVar          = msfsHandlerPtr->getAircraftIsReadyVar();
   const double refuelRate          = simData.refuelRate->get();
   const bool   refuelStartedByUser = simData.refuelStartedByUser->getAsBool();
+  // The MCDU sends a batch every 150 ms. Measuring that batch over one FADEC frame
+  // can reject legitimate Fast transfers, especially when wings and centre fill together.
+  const bool   groundRefuel = refuelStartedByUser && msfsHandlerPtr->getSimOnGround() && engine1State == OFF && engine2State == OFF;
+  const double sampleTime   = groundRefuel ? std::max(deltaTimeSeconds, REFUEL_INTERVAL_SECONDS) : deltaTimeSeconds;
+  const double deltaFuelRate = (std::abs)(fuelTotalActual - fuelTotalPre) / (weightLbsPerGallon * sampleTime);
   if ((isReadyVar && !refuelStartedByUser && deltaFuelRate > FUEL_RATE_THRESHOLD) ||
       (isReadyVar && refuelStartedByUser && deltaFuelRate > FUEL_RATE_THRESHOLD && refuelRate < 2)) {
     uiFuelTamper = true;
