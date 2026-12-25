@@ -7,7 +7,8 @@ import { useUpdate, useSimVar, useArinc429Var } from '@flybywiresim/fbw-sdk';
 import { EngPage } from './Pages/Eng/Eng';
 import { BleedPage } from './Pages/Bleed/Bleed';
 import { PressPage } from './Pages/Press/Press';
-import { ElecPage } from './Pages/Elec/Elec';
+import { ElecAcPage, useGeneratorLoads } from './Pages/ElecAc/ElecAc';
+import { ElecDcPage } from './Pages/ElecDc/ElecDc';
 import { HydPage } from './Pages/Hyd/Hyd';
 import { FuelPage } from './Pages/Fuel/Fuel';
 import { ApuPage } from './Pages/Apu/Apu';
@@ -124,7 +125,7 @@ export const PagesContainer = () => {
       setEcamCycleInterval(
         setInterval(() => {
           setCurrentPage((prev) => {
-            prev = Math.min(prev + 1, SdPages.FTCL);
+            prev = Math.min(prev + 1, SdPages.FCTL);
             setEcamButtonLightDelayTimer(ECAM_LIGHT_DELAY_ALL);
             return prev;
           });
@@ -165,10 +166,10 @@ export const PagesContainer = () => {
           setPageWhenUnselected(SdPages.WHEEL);
           // When controls are moved > threshold, show FCTL page for 20s
           if (controlsMoved) {
-            setPageWhenUnselected(SdPages.FTCL);
+            setPageWhenUnselected(SdPages.FCTL);
             setEcamFCTLTimer(FCTL_CONDITION_TIMER_DURATION);
           } else if (ecamFCTLTimer >= 0) {
-            setPageWhenUnselected(SdPages.FTCL);
+            setPageWhenUnselected(SdPages.FCTL);
             setEcamFCTLTimer((prev) => prev - deltaTime / 1000);
           }
           checkApuPage(deltaTime);
@@ -251,12 +252,14 @@ export const PagesContainer = () => {
 
   useUpdate(updateCallback);
 
+  // Keep the 10-second overload timers alive while another SD page is selected.
+  const loads = useGeneratorLoads();
   const pages = {
     0: <EngPage />,
     1: <BleedPage />,
     2: <PressPage />,
-    3: <ElecPage />,
-    4: <ElecPage />,
+    [SdPages.ELECAC]: <ElecAcPage loads={loads} />,
+    [SdPages.ELECDC]: <ElecDcPage />,
     5: <HydPage />,
     6: <ApuPage />,
     7: <CondPage />,

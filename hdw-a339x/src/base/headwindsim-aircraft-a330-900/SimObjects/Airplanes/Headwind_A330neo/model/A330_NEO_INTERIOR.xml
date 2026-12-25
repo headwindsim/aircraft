@@ -1537,6 +1537,63 @@
                     <TYPE>AIRBUS</TYPE>
                 </DefaultTemplateParameters>
 
+                <!-- 235VU voltage indication only. No contactor or battery master commands. -->
+                <Component ID="SWITCH_OVHD_ELEC_BAT_SELECTOR" Node="SWITCH_OVHD_ELEC_BAT_SELECTOR">
+                    <UseTemplate Name="FBW_Anim_Interactions">
+                        <ANIM_TYPE>SWITCH</ANIM_TYPE>
+                        <ANIM_TEMPLATE>ASOBO_GT_Switch_3States</ANIM_TEMPLATE>
+                        <NODE_ID>SWITCH_OVHD_ELEC_BAT_SELECTOR</NODE_ID>
+                        <PART_ID>SWITCH_OVHD_ELEC_BAT_SELECTOR</PART_ID>
+                        <ANIM_NAME>SWITCH_OVHD_ELEC_BAT_SELECTOR</ANIM_NAME>
+                        <WWISE_EVENT>lswitch</WWISE_EVENT>
+                        <SWITCH_DIRECTION>Vertical</SWITCH_DIRECTION>
+                        <CODE_POS_0>0 (&gt;L:A339X_OVHD_ELEC_BAT_SELECTOR, Number)</CODE_POS_0>
+                        <STATE0_TEST>(L:A339X_OVHD_ELEC_BAT_SELECTOR, Number) 0 ==</STATE0_TEST>
+                        <ANIMTIP_0>Select BAT 1 voltage</ANIMTIP_0>
+                        <CODE_POS_1>1 (&gt;L:A339X_OVHD_ELEC_BAT_SELECTOR, Number)</CODE_POS_1>
+                        <STATE1_TEST>(L:A339X_OVHD_ELEC_BAT_SELECTOR, Number) 1 ==</STATE1_TEST>
+                        <ANIMTIP_1>Select BAT 2 voltage</ANIMTIP_1>
+                        <CODE_POS_2>2 (&gt;L:A339X_OVHD_ELEC_BAT_SELECTOR, Number)</CODE_POS_2>
+                        <STATE2_TEST>(L:A339X_OVHD_ELEC_BAT_SELECTOR, Number) 2 ==</STATE2_TEST>
+                        <ANIMTIP_2>Select APU BAT voltage</ANIMTIP_2>
+                    </UseTemplate>
+                </Component>
+
+                <UseTemplate Name="FBW_Anim_Interactions">
+                    <ANIM_TYPE>KORRY_BUTTON</ANIM_TYPE>
+                    <ANIM_TEMPLATE>FBW_Push_Toggle</ANIM_TEMPLATE>
+                    <NODE_ID>PUSH_OVHD_ELEC_BAT3</NODE_ID>
+                    <TOGGLE_SIMVAR>L:A32NX_OVHD_ELEC_BAT_3_PB_IS_AUTO</TOGGLE_SIMVAR>
+                    <DOWN_CODE>(L:A32NX_OVHD_ELEC_BAT_3_PB_IS_AUTO, Bool)</DOWN_CODE>
+                    <SEQ1_POWERED>(L:A32NX_ELEC_DC_BAT_BUS_IS_POWERED, Bool) (L:A32NX_ELEC_DC_APU_BUS_IS_POWERED, Bool) or</SEQ1_POWERED>
+                    <SEQ2_POWERED>(L:A32NX_ELEC_DC_BAT_BUS_IS_POWERED, Bool)</SEQ2_POWERED>
+                    <SEQ1_CODE>(L:A32NX_OVHD_ELEC_BAT_3_PB_HAS_FAULT, Bool)</SEQ1_CODE>
+                    <SEQ2_CODE>(L:A32NX_OVHD_ELEC_BAT_3_PB_IS_AUTO, Bool) !</SEQ2_CODE>
+                    <SEQ2_EMISSIVE_OVRD>True</SEQ2_EMISSIVE_OVRD>
+                    <TOOLTIPID>APU BAT AUTO / OFF</TOOLTIPID>
+                    <SEQ1_EMISSIVE_DRIVES_VISIBILITY>False</SEQ1_EMISSIVE_DRIVES_VISIBILITY>
+                    <SEQ2_EMISSIVE_DRIVES_VISIBILITY>False</SEQ2_EMISSIVE_DRIVES_VISIBILITY>
+                    <SEQ1_CODE_DRIVES_VISIBILITY>False</SEQ1_CODE_DRIVES_VISIBILITY>
+                    <SEQ2_CODE_DRIVES_VISIBILITY>False</SEQ2_CODE_DRIVES_VISIBILITY>
+                </UseTemplate>
+
+                <UseTemplate Name="FBW_Anim_Interactions">
+                    <ANIM_TYPE>KORRY_BUTTON</ANIM_TYPE>
+                    <ANIM_TEMPLATE>FBW_Push_Toggle</ANIM_TEMPLATE>
+                    <NODE_ID>PUSH_OVHD_ELEC_EXTPWR_B</NODE_ID>
+                    <LEFT_SINGLE_CODE>(L:A32NX_OVHD_ELEC_EXT_PWR_B_PB_IS_AVAILABLE, Bool) if{ (L:A32NX_OVHD_ELEC_EXT_PWR_B_PB_IS_ON, Bool) ! (&gt;L:A32NX_OVHD_ELEC_EXT_PWR_B_PB_IS_ON, Bool) }</LEFT_SINGLE_CODE>
+                    <MOMENTARY />
+                    <SEQ1_POWERED>1</SEQ1_POWERED>
+                    <SEQ2_POWERED>1</SEQ2_POWERED>
+                    <SEQ1_CODE>(L:A32NX_OVHD_ELEC_EXT_PWR_B_PB_IS_AVAILABLE, Bool) (L:A32NX_OVHD_ELEC_EXT_PWR_B_PB_IS_ON, Bool) ! and</SEQ1_CODE>
+                    <SEQ2_CODE>(L:A32NX_OVHD_ELEC_EXT_PWR_B_PB_IS_AVAILABLE, Bool) (L:A32NX_OVHD_ELEC_EXT_PWR_B_PB_IS_ON, Bool) and</SEQ2_CODE>
+                    <TOOLTIPID>EXT B AUTO / OFF</TOOLTIPID>
+                    <SEQ1_EMISSIVE_DRIVES_VISIBILITY>False</SEQ1_EMISSIVE_DRIVES_VISIBILITY>
+                    <SEQ2_EMISSIVE_DRIVES_VISIBILITY>False</SEQ2_EMISSIVE_DRIVES_VISIBILITY>
+                    <SEQ1_CODE_DRIVES_VISIBILITY>False</SEQ1_CODE_DRIVES_VISIBILITY>
+                    <SEQ2_CODE_DRIVES_VISIBILITY>False</SEQ2_CODE_DRIVES_VISIBILITY>
+                </UseTemplate>
+
                 <!-- ELEC BAT1 -->
                 <UseTemplate Name="FBW_Anim_Interactions">
                     <ANIM_TYPE>KORRY_BUTTON</ANIM_TYPE>
@@ -1722,9 +1779,10 @@
 
                 <!-- ELEC AC ESS FEED -->
                 <UseTemplate Name="FBW_Anim_Interactions">
-                    <ANIM_TYPE>KORRY_BUTTON</ANIM_TYPE>
-                    <ANIM_TEMPLATE>FBW_Push_Toggle</ANIM_TEMPLATE>
+                    <ANIM_TYPE>KORRY_PROTECTED</ANIM_TYPE>
+                    <ANIM_TEMPLATE>FBW_Covered_Push_Toggle</ANIM_TEMPLATE>
                     <NODE_ID>PUSH_OVHD_ELEC_ACESSFEED</NODE_ID>
+                    <LOCK_NODE_ID>LOCK_OVHD_ELEC_ACESSFEED</LOCK_NODE_ID>
                     <TOGGLE_SIMVAR>L:A32NX_OVHD_ELEC_AC_ESS_FEED_PB_IS_NORMAL</TOGGLE_SIMVAR>
                     <SEQ_POWERED>(L:A32NX_ELEC_AC_2_BUS_IS_POWERED, Bool)</SEQ_POWERED>
                     <SEQ1_CODE>(L:A32NX_OVHD_ELEC_AC_ESS_FEED_PB_HAS_FAULT, Bool)</SEQ1_CODE>

@@ -30,6 +30,7 @@ pub(super) struct A320AlternatingCurrentElectrical {
     tr_1: TransformerRectifier,
     tr_2: TransformerRectifier,
     ac_bus_2_to_tr_2_contactor: Contactor,
+    tr_apu: TransformerRectifier,
     tr_ess: TransformerRectifier,
     ac_ess_to_tr_ess_contactor: Contactor,
     emergency_gen_contactor: Contactor,
@@ -55,6 +56,7 @@ impl A320AlternatingCurrentElectrical {
             tr_1: TransformerRectifier::new(context, 1),
             tr_2: TransformerRectifier::new(context, 2),
             ac_bus_2_to_tr_2_contactor: Contactor::new(context, "14PU"),
+            tr_apu: TransformerRectifier::new(context, 4),
             tr_ess: TransformerRectifier::new(context, 3),
             ac_ess_to_tr_ess_contactor: Contactor::new(context, "15XE1"),
             emergency_gen_contactor: Contactor::new(context, "2XE"),
@@ -135,6 +137,8 @@ impl A320AlternatingCurrentElectrical {
             &self.ac_gnd_flt_service_bus,
         );
 
+        electricity.flow(&self.ac_bus_2, &self.tr_apu);
+        electricity.transform_in(&self.tr_apu);
         electricity.flow(&self.ac_bus_1, &self.tr_1);
         electricity.transform_in(&self.tr_1);
 
@@ -164,8 +168,8 @@ impl A320AlternatingCurrentElectrical {
         electricity.flow(emergency_generator, &self.emergency_gen_contactor);
 
         self.ac_ess_to_tr_ess_contactor.close_when(
-            (!self.tr_1_and_2_available(electricity)
-                && self.ac_ess_feed_contactors.provides_power(electricity))
+            // The A330 normally supplies ESS TR from the selected AC ESS feed.
+            self.ac_ess_feed_contactors.provides_power(electricity)
                 || electricity.is_powered(&self.emergency_gen_contactor),
         );
         electricity.flow(&self.ac_ess_bus, &self.ac_ess_to_tr_ess_contactor);
@@ -293,6 +297,12 @@ impl A320AlternatingCurrentElectrical {
             && self.ac_ess_to_tr_ess_contactor.is_closed())
     }
 
+    pub fn ext_b_available(&self) -> bool {
+        self.main_power_sources
+            .ext_b
+            .output_within_normal_parameters()
+    }
+
     pub fn gen_contactor_open(&self, number: usize) -> bool {
         self.main_power_sources.gen_contactor_open(number)
     }
@@ -334,6 +344,10 @@ impl A320AlternatingCurrentElectricalSystem for A320AlternatingCurrentElectrical
         &self.tr_2
     }
 
+    fn tr_apu(&self) -> &TransformerRectifier {
+        &self.tr_apu
+    }
+
     fn tr_ess(&self) -> &TransformerRectifier {
         &self.tr_ess
     }
@@ -350,6 +364,7 @@ impl SimulationElement for A320AlternatingCurrentElectrical {
         self.tr_1.accept(visitor);
         self.tr_2.accept(visitor);
         self.ac_bus_2_to_tr_2_contactor.accept(visitor);
+        self.tr_apu.accept(visitor);
         self.tr_ess.accept(visitor);
 
         self.ac_ess_shed_contactor.accept(visitor);
@@ -381,6 +396,9 @@ struct A320MainPowerSources {
     bus_tie_2_contactor: Contactor,
     apu_gen_contactor: Contactor,
     ext_pwr_contactor: Contactor,
+    ext_b: ExternalPowerSource,
+    ext_b_contactor: Contactor,
+    bus_tie_3_contactor: Contactor,
 }
 impl A320MainPowerSources {
     fn new(context: &mut InitContext) -> Self {
@@ -405,6 +423,9 @@ impl A320MainPowerSources {
             bus_tie_2_contactor: Contactor::new(context, "11XU2"),
             apu_gen_contactor: Contactor::new(context, "3XS"),
             ext_pwr_contactor: Contactor::new(context, "3XG"),
+            ext_b: ExternalPowerSource::new(context, 2),
+            ext_b_contactor: Contactor::new(context, "3XG_B"),
+            bus_tie_3_contactor: Contactor::new(context, "11XU3"),
         }
     }
 
@@ -429,6 +450,7 @@ impl A320MainPowerSources {
 
         electricity.supplied_by(apu.generator(1));
         electricity.supplied_by(ext_pwr);
+        electricity.supplied_by(&self.ext_b);
 
         let gen_1_provides_power = overhead.generator_is_on(1)
             && emergency_overhead.generator_1_line_is_on()
@@ -437,54 +459,55 @@ impl A320MainPowerSources {
         let gen_2_provides_power = overhead.generator_is_on(2)
             && !engine_fire_push_buttons.is_released(2)
             && self.engine_2_gen.output_within_normal_parameters();
-        let only_one_engine_gen_is_powered = gen_1_provides_power ^ gen_2_provides_power;
-        let both_engine_gens_provide_power = gen_1_provides_power && gen_2_provides_power;
-        let ext_pwr_provides_power = overhead.external_power_is_on()
-            && ext_pwr.output_within_normal_parameters()
-            && !both_engine_gens_provide_power;
-        let apu_gen_provides_power = overhead.apu_generator_is_on()
+        let apu_ready = overhead.apu_generator_is_on()
             && apu.is_available()
-            && apu.generator(1).output_within_normal_parameters()
-            && !ext_pwr_provides_power
-            && !both_engine_gens_provide_power;
+            && apu.generator(1).output_within_normal_parameters();
+        let a = overhead.external_power_is_on() && ext_pwr.output_within_normal_parameters();
+        let b = overhead.ext_pwr_b.is_on() && self.ext_b.output_within_normal_parameters();
+        let auto = overhead.bus_tie_is_auto();
+
+        // DSC-24-20. Each engine owns its bus. The left transfer rail takes
+        // APU before B, the right rail takes A. Never parallel live rails.
+        let left =
+            auto && (apu_ready || b) && (!gen_1_provides_power || (!gen_2_provides_power && !a));
+        let right = auto && a && (!gen_2_provides_power || (!gen_1_provides_power && !left));
+        let crossfeed = auto && !left && !right && (gen_1_provides_power ^ gen_2_provides_power);
+        let tie_1 = crossfeed || (!gen_1_provides_power && (left || right));
+        let tie_2 = crossfeed || (!gen_2_provides_power && (left || right));
+        let middle = crossfeed || (tie_1 && !left) || (tie_2 && !right);
 
         self.engine_generator_contactors[0].close_when(gen_1_provides_power);
         self.engine_generator_contactors[1].close_when(gen_2_provides_power);
-        self.apu_gen_contactor.close_when(apu_gen_provides_power);
-        self.ext_pwr_contactor.close_when(ext_pwr_provides_power);
-
-        let apu_or_ext_pwr_provides_power = ext_pwr_provides_power || apu_gen_provides_power;
-        self.bus_tie_1_contactor.close_when(
-            overhead.bus_tie_is_auto()
-                && ((only_one_engine_gen_is_powered && !apu_or_ext_pwr_provides_power)
-                    || (apu_or_ext_pwr_provides_power && !gen_1_provides_power)),
-        );
-        self.bus_tie_2_contactor.close_when(
-            overhead.bus_tie_is_auto()
-                && ((only_one_engine_gen_is_powered && !apu_or_ext_pwr_provides_power)
-                    || (apu_or_ext_pwr_provides_power && !gen_2_provides_power)),
-        );
-
-        electricity.flow(apu.generator(1), &self.apu_gen_contactor);
-        electricity.flow(ext_pwr, &self.ext_pwr_contactor);
+        self.apu_gen_contactor.close_when(left && apu_ready);
+        self.ext_b_contactor.close_when(left && !apu_ready && b);
+        self.ext_pwr_contactor.close_when(right);
+        self.bus_tie_1_contactor.close_when(tie_1);
+        self.bus_tie_2_contactor.close_when(tie_2);
+        self.bus_tie_3_contactor.close_when(middle);
 
         electricity.flow(&self.engine_1_gen, &self.engine_generator_contactors[0]);
+        electricity.flow(&self.engine_2_gen, &self.engine_generator_contactors[1]);
         electricity.flow(
             &self.engine_generator_contactors[0],
             &self.bus_tie_1_contactor,
         );
-        electricity.flow(&self.apu_gen_contactor, &self.bus_tie_1_contactor);
-        electricity.flow(&self.ext_pwr_contactor, &self.bus_tie_1_contactor);
-
-        electricity.flow(&self.engine_2_gen, &self.engine_generator_contactors[1]);
         electricity.flow(
             &self.engine_generator_contactors[1],
             &self.bus_tie_2_contactor,
         );
-        electricity.flow(&self.apu_gen_contactor, &self.bus_tie_2_contactor);
-        electricity.flow(&self.ext_pwr_contactor, &self.bus_tie_2_contactor);
 
-        electricity.flow(&self.bus_tie_1_contactor, &self.bus_tie_2_contactor);
+        electricity.flow(apu.generator(1), &self.apu_gen_contactor);
+        electricity.flow(&self.ext_b, &self.ext_b_contactor);
+        electricity.flow(ext_pwr, &self.ext_pwr_contactor);
+        // Each transfer rail is a junction, including when its local BTC is open.
+        for contactor in [&self.apu_gen_contactor, &self.ext_b_contactor] {
+            electricity.flow(contactor, &self.bus_tie_1_contactor);
+            electricity.flow(contactor, &self.bus_tie_3_contactor);
+        }
+        electricity.flow(&self.ext_pwr_contactor, &self.bus_tie_2_contactor);
+        electricity.flow(&self.ext_pwr_contactor, &self.bus_tie_3_contactor);
+        electricity.flow(&self.bus_tie_1_contactor, &self.bus_tie_3_contactor);
+        electricity.flow(&self.bus_tie_3_contactor, &self.bus_tie_2_contactor);
     }
 
     fn power_ac_bus_1(&self, electricity: &mut Electricity, bus: &ElectricalBus) {
@@ -514,7 +537,7 @@ impl A320MainPowerSources {
     }
 
     pub fn ext_pwr_contactor_closed(&self) -> bool {
-        self.ext_pwr_contactor.is_closed()
+        self.ext_pwr_contactor.is_closed() || self.ext_b_contactor.is_closed()
     }
 
     pub fn both_engine_gen_contactors_closed(&self) -> bool {
@@ -536,6 +559,9 @@ impl SimulationElement for A320MainPowerSources {
         self.bus_tie_2_contactor.accept(visitor);
         self.apu_gen_contactor.accept(visitor);
         self.ext_pwr_contactor.accept(visitor);
+        self.ext_b.accept(visitor);
+        self.ext_b_contactor.accept(visitor);
+        self.bus_tie_3_contactor.accept(visitor);
 
         visitor.visit(self);
     }
