@@ -612,6 +612,38 @@
             </Component>
 
             <Component ID="WeatherRadar">
+                <!-- Ten detents from MIN to MAX. CAL is the sixth keyframe and the default LVar value. -->
+                <Component ID="KNOB_RADAR_GAIN" Node="KNOB_RADAR_GAIN">
+                    <UseTemplate Name="HDW_WXR_Knob">
+                        <NODE_ID>KNOB_RADAR_GAIN</NODE_ID>
+                        <SETTING>A339X_WXR_GAIN_DETENT</SETTING>
+                        <MINIMUM>-5</MINIMUM>
+                        <MAXIMUM>4</MAXIMUM>
+                        <STEP>1</STEP>
+                        <DRAG_STEP>0.004</DRAG_STEP>
+                        <ANIM_CODE>(L:A339X_WXR_GAIN_DETENT, number) -5 max 4 min 5 + 9 / 100 *</ANIM_CODE>
+                        <ANIMTIP_0>Decrease radar display gain</ANIMTIP_0>
+                        <ANIMTIP_1>Increase radar display gain</ANIMTIP_1>
+                    </UseTemplate>
+                </Component>
+
+                <!-- The model spaces -15, -5, 0, +5 and +15 equally. Interpolate each interval. -->
+                <Component ID="KNOB_RADAR_TILT" Node="KNOB_RADAR_TILT">
+                    <UseTemplate Name="HDW_WXR_Knob">
+                        <NODE_ID>KNOB_RADAR_TILT</NODE_ID>
+                        <SETTING>A339X_WXR_TILT_DEG</SETTING>
+                        <MINIMUM>-15</MINIMUM>
+                        <MAXIMUM>15</MAXIMUM>
+                        <STEP>0.5</STEP>
+                        <DRAG_STEP>0.001</DRAG_STEP>
+                        <ANIM_CODE>
+                            (L:A339X_WXR_TILT_DEG, number) -15 max 15 min s0
+                            -5 max 5 min l0 + 2.5 * 50 +
+                        </ANIM_CODE>
+                        <ANIMTIP_0>Lower radar tilt (MAN) %((L:A339X_WXR_TILT_DEG, number))%!+.1f!°</ANIMTIP_0>
+                        <ANIMTIP_1>Raise radar tilt (MAN) %((L:A339X_WXR_TILT_DEG, number))%!+.1f!°</ANIMTIP_1>
+                    </UseTemplate>
+                </Component>
 
                 <UseTemplate Name="FBW_Anim_Interactions">
                     <ANIM_TYPE>KNOB</ANIM_TYPE>
@@ -650,8 +682,8 @@
                     <TOGGLE_EVENT>A32NX_RADAR_MULTISCAN_AUTO</TOGGLE_EVENT>
                     <SIMVAR_NAME>A32NX_RADAR_MULTISCAN_AUTO</SIMVAR_NAME>
                     <SIMVAR_GROUP>L</SIMVAR_GROUP>
-                    <ANIMTIP_0>Set Multiscans to AUTO (Inop.)</ANIMTIP_0>
-                    <ANIMTIP_1>Set Multiscans to MAN (Inop.)</ANIMTIP_1>
+                    <ANIMTIP_0>Set automatic tilt (single scan)</ANIMTIP_0>
+                    <ANIMTIP_1>Set manual tilt</ANIMTIP_1>
                 </UseTemplate>
 
                 <UseTemplate Name="FBW_Anim_Interactions">
@@ -5506,12 +5538,6 @@
             </UseTemplate>
             <UseTemplate Name="ASOBO_GT_Interaction_Tooltip">
                 <NODE_ID>SWITCH_AUDIOR_INT</NODE_ID>
-            </UseTemplate>
-            <UseTemplate Name="ASOBO_GT_Interaction_Tooltip">
-                <NODE_ID>KNOB_RADAR_GAIN</NODE_ID>
-            </UseTemplate>
-            <UseTemplate Name="ASOBO_GT_Interaction_Tooltip">
-                <NODE_ID>KNOB_RADAR_TILT</NODE_ID>
             </UseTemplate>
             <UseTemplate Name="ASOBO_GT_Interaction_Tooltip">
                 <NODE_ID>PUSH_HANDLE_LEFT_YOKE</NODE_ID>

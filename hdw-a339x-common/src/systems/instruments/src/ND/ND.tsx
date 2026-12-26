@@ -33,6 +33,7 @@ import { Layer } from '../MsfsAvionicsCommon/Layer';
 import { FmMessages } from './FmMessages';
 import { Flag, FlagProps } from './shared/Flag';
 import { CanvasMap } from './shared/map/CanvasMap';
+import { WeatherRadar } from './shared/map/WeatherRadar';
 import { NDPage } from './pages/NDPage';
 import { PlanModePage } from './pages/plan';
 import { EngModePage } from './pages/eng';
@@ -88,6 +89,43 @@ export interface NDProps<T extends number> {
 }
 
 export class NDComponent<T extends number> extends DisplayComponent<NDProps<T>> {
+  private readonly radarImage = FSComponent.createRef<HTMLImageElement>();
+
+  private readonly radarLegend = [Subject.create(''), Subject.create(''), Subject.create('')];
+
+  private initWeatherRadar() {
+    const radar = new WeatherRadar(this.props.side, this.radarImage.instance);
+    const sub = this.props.bus.getSubscriber<ClockEvents & GenericFcuEvents & GenericFmsEvents & NDSimvars>();
+    const powered = ConsumerSubject.create(sub.on(this.props.side === 'L' ? 'elec' : 'elecFo'), false);
+    const fmsFailed = ConsumerSubject.create(sub.on('fmsFailed'), false);
+    const range = ConsumerSubject.create(sub.on('ndRangeSetting'), -1);
+    sub.on('realTime').atFrequency(5).handle(() => {
+      const mode = this.currentPageMode.get();
+      const arc = mode === EfisNdMode.ARC;
+      const rose = mode === EfisNdMode.ROSE_NAV || mode === EfisNdMode.ROSE_VOR || mode === EfisNdMode.ROSE_ILS;
+      const available =
+        powered.get() &&
+        (arc || rose) &&
+        !this.showOans.get() &&
+        !this.mapRecomputing.get() &&
+        !this.mapFlagShown.get() &&
+        !((arc || mode === EfisNdMode.ROSE_NAV) && fmsFailed.get()) &&
+        (!this.isUsingTrackUpMode.get() || this.trackWord.get().isNormalOperation());
+      const lines = radar.update(
+        available
+          ? {
+              arc,
+              range: this.props.rangeValues[range.get()],
+              rotation: this.planeRotation.get(),
+              lat: this.pposLatWord.get().value,
+              lon: this.pposLonWord.get().value,
+            }
+          : undefined,
+      );
+      this.radarLegend.forEach((line, i) => line.set(lines[i] ?? ''));
+    });
+  }
+
   private readonly pposLatWord = Arinc429RegisterSubject.createEmpty();
 
   private readonly pposLonWord = Arinc429RegisterSubject.createEmpty();
@@ -175,6 +213,7 @@ export class NDComponent<T extends number> extends DisplayComponent<NDProps<T>> 
     super.onAfterRender(node);
 
     this.currentPageInstance = this.arcPage.instance;
+    this.initWeatherRadar();
 
     this.currentPageInstance.isVisible.set(true);
     this.currentPageInstance.onShow();
@@ -417,6 +456,10 @@ export class NDComponent<T extends number> extends DisplayComponent<NDProps<T>> 
             ),
           }}
         >
+          {/* Native WX under the same ARC/ROSE masks, rings and symbols as the terrain gauge. */}
+          <div style="position:absolute; left:0; top:0; width:768px; height:768px; overflow:hidden; pointer-events:none;">
+            <img ref={this.radarImage} style="position:absolute; visibility:hidden;" />
+          </div>
           {/* ND Vector graphics - bottom layer */}
           <svg class="nd-svg" viewBox="0 0 768 768" style="transform: rotateX(0deg);">
             <RoseLSPage
@@ -516,6 +559,11 @@ export class NDComponent<T extends number> extends DisplayComponent<NDProps<T>> 
             </Flag>
 
             <TerrainMapThresholds bus={this.props.bus} paddingText={this.props.terrainThresholdPaddingText} />
+            <g text-anchor="end" font-size={21} class="Cyan">
+              <text x={754} y={612}>{this.radarLegend[0]}</text>
+              <text x={754} y={638}>{this.radarLegend[1]}</text>
+              <text x={754} y={663}>{this.radarLegend[2]}</text>
+            </g>
 
             <RadioNavInfo bus={this.props.bus} index={1} mode={this.currentPageMode} />
             <RadioNavInfo bus={this.props.bus} index={2} mode={this.currentPageMode} />
