@@ -1,6 +1,8 @@
 * text=auto
 # Ensure LF for shell files, even on Windows, so that bash inside Docker does not panic
 *.sh text eol=lf
+# The A339X copy script applies these patches to LF-normalized sources.
+/scripts/a339x-*.patch text eol=lf
 
 # The lockfile will show warnings about changing to CR;LF if autocrlf is default
 pnpm-lock.yaml text eol=lf
