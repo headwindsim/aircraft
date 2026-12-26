@@ -25,6 +25,8 @@ import {
   PromptModal,
   useModals,
 } from '@flybywiresim/flypad';
+import { useAppSelector } from '../../../../Store/store';
+import { maxTowForZfw, maxZfwForFuel, plannedFuelKg, WV920 } from '../../../../Performance/Wv920';
 import { SeatOutlineBg } from '../../../../Assets/SeatOutlineBg';
 import { BoardingInput, MiscParamsInput, PayloadInputTable } from '../PayloadElements';
 import { CargoWidget } from './CargoWidget';
@@ -617,10 +619,20 @@ export const A339Payload: React.FC<PayloadProps> = ({
     [theme],
   );
 
+  const { fuels: fuel, units } = useAppSelector((state) => state.simbrief.data);
+  const plannedFuel = simbriefDataLoaded && fuel
+    ? plannedFuelKg(fuel.planTakeOff, fuel.planRamp, fuel.taxi, units)
+    : undefined;
+  const plannedLimit = plannedFuel === undefined ? undefined : maxZfwForFuel(plannedFuel);
+  const targetReady = zfwDesired >= airframeInfo.designLimits.weights.minZfw;
+  const excess = zfwDesired > (plannedLimit ?? WV920.zfw);
+  const aboveRamp = gwDesired > WV920.ramp;
+  const displayKg = (kg: number) => Math.floor(Units.kilogramToUser(kg)) + ' ' + Units.userWeightSuffixEis2;
+
   return (
     <div>
       <div className="relative h-content-section-reduced">
-        <div className="mb-10">
+        <div className="relative mb-10">
           <div className="relative flex flex-col">
             <SeatOutlineBg stroke={getTheme(theme)[0]} highlight="#69BD45" />
             <SeatMapWidget
@@ -637,6 +649,15 @@ export const A339Payload: React.FC<PayloadProps> = ({
               canvasY={flypadInfo.payload.planeCanvas.canvasY}
             />
           </div>
+          {airframeInfo.weightVariant === 'WV920' && targetReady && (
+            <div className={`absolute top-full w-full text-center text-sm ${excess || aboveRamp ? 'text-utility-red' : ''}`}>
+              WV920 · Target ZFW {displayKg(zfwDesired)} · {plannedLimit === undefined
+                ? 'OFP takeoff fuel unknown'
+                : 'Max ZFW at OFP takeoff fuel ' + displayKg(plannedLimit)}
+              {excess ? ' · ZFW EXCEEDED' : ' · Structural fuel limit at T/O ' + displayKg(maxTowForZfw(zfwDesired) - zfwDesired)}
+              {aboveRamp && ' · RAMP EXCEEDED WITH ONBOARD FUEL'}
+            </div>
+          )}
         </div>
         <CargoWidget cargo={cargo} cargoDesired={cargoDesired} cargoMap={cargoMap} onClickCargo={onClickCargo} />
 
@@ -766,6 +787,7 @@ export const A339Payload: React.FC<PayloadProps> = ({
           </div>
           <div className="col-1 border border-theme-accent">
             <ChartWidget
+              useWeightGrid
               width={525}
               height={511}
               envelope={airframeInfo.designLimits.performanceEnvelope}

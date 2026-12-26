@@ -1,0 +1,137 @@
+--- a/src/systems/instruments/src/EFB/Performance/Widgets/TakeoffWidget.tsx
++++ b/src/systems/instruments/src/EFB/Performance/Widgets/TakeoffWidget.tsx
+@@ -21,6 +21,7 @@
+ } from '@flybywiresim/fbw-sdk';
+ import { toast } from 'react-toastify';
+ import { Calculator, CloudArrowDown, Trash } from 'react-bootstrap-icons';
++import { checkWv920, maxZfwForTow } from '../Wv920';
+ import { getAirportMagVar, getRunways } from '../Data/Runways';
+ import { t } from '../../Localization/translation';
+ import { PromptModal, useModals } from '../../UtilComponents/Modals/Modals';
+@@ -87,6 +88,7 @@
+     packsAutomatic = false,
+     improvedClimb = true,
+     weight,
++    zfw,
+     takeoffCg,
+     config,
+     antiIce,
+@@ -109,6 +111,8 @@
+     units: ofpUnits,
+   } = useAppSelector((state) => state.simbrief.data);
+
++  const weightStatus = checkWv920(weight, zfw, calculators.takeoff.oew);
++  const weightInvalid = weightStatus !== 'within' && weightStatus !== 'unknown';
+   const effectiveTora = runwayLength === undefined ? undefined : runwayLength - intersectionOffset;
+   const effectiveToda = runwayToda === undefined ? effectiveTora : runwayToda - intersectionOffset;
+   const effectiveAsda = runwayAsda === undefined ? effectiveTora : runwayAsda - intersectionOffset;
+@@ -189,6 +193,10 @@
+   };
+
+   const handleCalculateTakeoff = (): void => {
++    if (weightInvalid) {
++      dispatch(setTakeoffValues({ result: undefined }));
++      return;
++    }
+     if (!areInputsValid()) {
+       return;
+     }
+@@ -391,7 +399,7 @@
+     if (Number.isNaN(weight)) {
+       weight = undefined;
+     } else if (weightUnit === 'lb') {
+-      weight = Units.poundToKilogram(weight);
++      weight = Math.round(Units.poundToKilogram(weight));
+     }
+
+     dispatch(setTakeoffValues({ weight, cg: undefined }));
+@@ -577,7 +585,7 @@
+
+   const areInputsValid = (): boolean =>
+     windMagnitude !== undefined &&
+-    weight !== undefined &&
++    weight !== undefined && !weightInvalid &&
+     runwayBearing !== undefined &&
+     elevation !== undefined &&
+     runwaySlope !== undefined &&
+@@ -588,12 +596,16 @@
+
+   const syncWeightAndCg = () => {
+     const ofpWeight = Number(ofpWeights.estTakeOffWeight);
+-    if (!Number.isFinite(ofpWeight) || ofpWeight <= 0) {
++    if (!['kgs', 'lbs'].includes(ofpUnits) || !Number.isFinite(ofpWeight) || ofpWeight <= 0) {
+       toast.error('Import a SimBrief OFP with an estimated takeoff weight first');
+       return;
+     }
+
+     const weightKg = Math.round(ofpUnits === 'lbs' ? Units.poundToKilogram(ofpWeight) : ofpWeight);
++    const ofpZfw = Number(ofpWeights.estZeroFuelWeight);
++    const zfwKg = Number.isFinite(ofpZfw) && ofpZfw > 0
++      ? Math.round(ofpUnits === 'lbs' ? Units.poundToKilogram(ofpZfw) : ofpZfw)
++      : undefined;
+     const boarding = SimVar.GetSimVarValue('L:A32NX_BOARDING_STARTED_BY_USR', 'Bool');
+     const suffix = boarding ? '' : '_DESIRED';
+     const loadSheetCg = SimVar.GetSimVarValue('L:A32NX_AIRFRAME_GW_CG_PERCENT_MAC' + suffix, 'number');
+@@ -603,6 +615,7 @@
+
+     dispatch(setTakeoffValues({
+       weight: weightKg,
++      zfw: zfwKg,
+       cg: hasLoadSheetCg ? loadSheetCg : undefined,
+       takeoffCg: hasLoadSheetCg ? loadSheetCgPosition : fallbackCgPosition,
+       result: undefined,
+@@ -692,6 +705,25 @@
+         <div className="flex h-full w-full flex-col justify-between">
+           <div className="mb-4">
+             <div className="my-4 flex flex-row justify-end space-x-3">
++              <div className={`mr-auto flex items-center gap-2 text-sm ${weightStatus !== 'within' ? 'text-utility-red' : ''}`}>
++                <span>WV920 · ZFW</span>
++                <SimpleInput
++                  className="w-28"
++                  value={getVariableUnitDisplayValue<'kg' | 'lb'>(zfw, weightUnit as 'kg' | 'lb', 'lb', Units.kilogramToPound)}
++                  placeholder={weightUnit}
++                  decimalPrecision={0}
++                  onChange={(value: string) => {
++                    const kg = weightUnit === 'lb' ? Units.poundToKilogram(Number(value)) : Number(value);
++                    dispatch(setTakeoffValues({ zfw: value.trim() ? Math.round(kg) : undefined, result: undefined }));
++                  }}
++                  number
++                />
++                <span>
++                  {weightStatus === 'unknown' ? 'Limits unchecked' : weightInvalid ? 'Check ' + weightStatus : 'TOW/ZFW OK'}
++                  {weight !== undefined && weight <= calculators.takeoff.structuralMtow && weight >= calculators.takeoff.oew &&
++                    ' · Max ZFW ' + Math.floor(weightUnit === 'lb' ? Units.kilogramToPound(maxZfwForTow(weight)) : maxZfwForTow(weight)) + ' ' + weightUnit}
++                </span>
++              </div>
+               <button
+                 type="button"
+                 className="rounded-md border-2 border-theme-accent px-4 py-2 disabled:opacity-50"
+@@ -704,7 +736,7 @@
+                 type="button"
+                 className="flex items-center space-x-2 rounded-md bg-theme-highlight px-4 py-2 text-theme-body"
+                 onClick={syncWeightAndCg}
+-                title="Import SimBrief takeoff weight and aircraft load sheet CG"
++                title="Import SimBrief TOW and ZFW and aircraft load sheet CG"
+               >
+                 <CloudArrowDown size={20} />
+                 <span>WGT</span>
+--- a/src/systems/instruments/src/EFB/Store/features/performance.ts
++++ b/src/systems/instruments/src/EFB/Store/features/performance.ts
+@@ -70,6 +70,7 @@
+   qnh?: number;
+
+   weight?: number;
++  zfw?: number;
+   takeoffCg?: TakeoffCoGPositions;
+   config?: number;
+   antiIce?: TakeoffAntiIceSetting;
+--- a/src/systems/shared/src/UniversalConfigProvider.ts
++++ b/src/systems/shared/src/UniversalConfigProvider.ts
+@@ -52,6 +52,7 @@
+       developer: json._developer,
+       name: json._name,
+       variant: json._variant,
++      weightVariant: json.weightVariant,
+       icao: json._icao,
+       engines: json._engines,
+       designLimits: json.designLimits,

@@ -1,0 +1,452 @@
+--- a/src/systems/shared/src/performance/landing.ts
++++ b/src/systems/shared/src/performance/landing.ts
+@@ -22,6 +22,8 @@
+ }
+
+ export interface LandingPerformanceCalculator {
++  getLandingApproach?(weight: number, flaps: LandingFlapsConfig, headwind: number): { vls: number; vapp: number } | undefined;
++
+   /**
+    * Calculates the landing distances for each autobrake mode for the given conditions
+    * @param weight Aircraft weight in KGs
+--- a/src/systems/instruments/src/EFB/Performance/Data/Runways.ts
++++ b/src/systems/instruments/src/EFB/Performance/Data/Runways.ts
+@@ -10,6 +10,7 @@
+    */
+   gradient: number;
+   length: number;
++  thresholdOffset?: number;
+   elevation: number;
+ }
+
+@@ -89,6 +90,7 @@
+         magneticBearing,
+         gradient,
+         length: rawRunway.length,
++        thresholdOffset: i === 0 ? rawRunway.primaryThresholdLength : rawRunway.secondaryThresholdLength,
+         elevation: rawRunway.elevation / 0.3048,
+       });
+     }
+--- a/src/systems/instruments/src/EFB/Store/features/performance.ts
++++ b/src/systems/instruments/src/EFB/Store/features/performance.ts
+@@ -30,6 +30,8 @@
+   pressure?: number;
+
+   weight?: number;
++  weightSource?: 'Manual' | 'OFP' | 'GW';
++  weightTime?: string;
+   overweightProcedure: boolean;
+   approachSpeed?: number;
+   flaps: LandingFlapsConfig;
+@@ -135,6 +137,13 @@
+   initialState,
+   reducers: {
+     setLandingValues: (state, action: PayloadAction<Partial<TPerformanceLanding>>) => {
++      if (!('runwayVisualizationLabels' in action.payload)) {
++        state.landing.maxAutobrakeLandingDist = 0;
++        state.landing.mediumAutobrakeLandingDist = 0;
++        state.landing.lowAutobrakeLandingDist = 0;
++        state.landing.runwayVisualizationLabels = [];
++        state.landing.displayedRunwayLength = 0;
++      }
+       Object.keys(action.payload).forEach((key) => {
+         state.landing[key] = action.payload[key];
+       });
+--- a/src/systems/instruments/src/EFB/Performance/Widgets/LandingWidget.tsx
++++ b/src/systems/instruments/src/EFB/Performance/Widgets/LandingWidget.tsx
+@@ -1,7 +1,7 @@
+ // Copyright (c) 2023-2024 FlyByWire Simulations
+ // SPDX-License-Identifier: GPL-3.0
+
+-import React, { FC, useContext, useEffect, useState } from 'react';
++import React, { FC, useContext, useEffect, useRef, useState } from 'react';
+ import { Metar as FbwApiMetar } from '@flybywiresim/api-client';
+ import { Metar as MsfsMetar } from '@microsoft/msfs-sdk';
+ import {
+@@ -33,6 +33,7 @@
+   WIND_MAGNITUDE_AND_DIR_REGEX,
+   WIND_MAGNITUDE_ONLY_REGEX,
+ } from '../Data/Utils';
++import { WV920 } from '../Wv920';
+ import { getAirportMagVar, getRunways } from '../Data/Runways';
+
+ interface OutputDisplayProps {
+@@ -61,14 +62,20 @@
+   </div>
+ );
+
+-// TODO F-LD and LD
++const kgPerLb = 0.45359237;
++const syncTime = () => new Date().toISOString().slice(11, 16) + 'Z';
++const estimateLda = (runway: { length: number; thresholdOffset?: number }) =>
++  runway.thresholdOffset !== undefined && runway.thresholdOffset >= 0 && runway.thresholdOffset < runway.length
++    ? Math.floor(runway.length - runway.thresholdOffset)
++    : undefined;
+
+ export const LandingWidget = () => {
+   const dispatch = useAppDispatch();
+
+   const calculators = useContext(AircraftContext).performanceCalculators;
+
+-  const [totalWeight] = useSimVar('TOTAL WEIGHT', 'Pounds', 1000);
++  const [totalWeight] = useSimVar('TOTAL WEIGHT', 'kilograms', 1000);
++  const request = useRef(0);
+   const [autoFillSource, setAutoFillSource] = useState<'METAR' | 'OFP'>('OFP');
+   const [metarSource] = usePersistentProperty('CONFIG_METAR_SRC', 'MSFS');
+
+@@ -90,6 +97,8 @@
+     temperature,
+     pressure,
+     weight,
++    weightSource,
++    weightTime,
+     overweightProcedure,
+     approachSpeed,
+     flaps,
+@@ -103,17 +112,31 @@
+     displayedRunwayLength,
+   } = useAppSelector((state) => state.performance.landing);
+
+-  const { arrivingAirport, arrivingMetar, arrivingRunway } = useAppSelector((state) => state.simbrief.data);
+-
+-  useEffect(() => {
+-    // in case of head- or tailwind entry only, the runway heading is used to set the wind direction
+-    if (windEntry?.length) {
+-      handleWindChange(windEntry);
+-    }
+-  }, [runwayHeading]);
++  const { arrivingAirport, arrivingMetar, arrivingRunway, weights, units } = useAppSelector((state) => state.simbrief.data);
++  const planned = Number(weights?.estLandingWeight);
++  const plannedKg = planned > 0 && Number.isFinite(planned) && (units === 'kgs' || units === 'lbs')
++    ? planned * (units === 'lbs' ? kgPerLb : 1)
++    : undefined;
++  const headwind = (windMagnitude ?? 0) * Math.cos(((windDirection ?? 0) - (runwayHeading ?? 0)) * Math.PI / 180);
++  const reference = calculators.landing.getLandingApproach?.(weight ?? 0, flaps, headwind);
++  const invalidWeight = weight !== undefined && (!Number.isFinite(weight) || weight < 127000 || weight > WV920.landing);
++  const lowSpeed = approachSpeed !== undefined && reference && approachSpeed < reference.vls + (autoland ? 5 : 0);
++
++  const syncWeight = (source: 'OFP' | 'GW') => {
++    const mass = source === 'OFP' ? plannedKg : totalWeight;
++    if (!Number.isFinite(mass) || !mass) {
++      toast.error('Landing mass unavailable');
++      return;
++    }
++    request.current++;
++    dispatch(setLandingValues({ weight: mass, weightSource: source, weightTime: syncTime() }));
++  };
++
++  useEffect(() => () => { request.current++; }, []);
+
+   const handleCalculateLanding = (): void => {
+     if (!areInputsValid()) return;
++    request.current++;
+     const landingDistances = calculators.landing.calculateLandingDistances(
+       weight ?? 0,
+       flaps ?? LandingFlapsConfig.Full,
+@@ -131,6 +154,11 @@
+       autoland,
+     );
+
++    if (!Object.values(landingDistances).every((distance) => Number.isFinite(distance) && distance > 0)) {
++      clearResult();
++      toast.error('WV920 landing estimate unavailable');
++      return;
++    }
+     dispatch(
+       setLandingValues({
+         maxAutobrakeLandingDist: Math.round(landingDistances.maxAutobrakeDist),
+@@ -159,11 +187,13 @@
+   };
+
+   const clearResult = () => {
++    request.current++;
+     dispatch(
+       setLandingValues({
+         maxAutobrakeLandingDist: 0,
+         mediumAutobrakeLandingDist: 0,
+         lowAutobrakeLandingDist: 0,
++        displayedRunwayLength: 0,
+         runwayVisualizationLabels: [],
+       }),
+     );
+@@ -174,6 +204,7 @@
+       return;
+     }
+
++    const id = ++request.current;
+     let parsedMetar: MetarParserType | undefined = undefined;
+
+     // Comes from the sim rather than the FBW API
+@@ -206,6 +237,7 @@
+
+     try {
+       const magvar = await getAirportMagVar(icao);
++      if (request.current !== id || magvar === null) return;
+       const windDirection = MathUtils.normalise360(parsedMetar.wind.degrees - magvar);
+       const windEntry = `${windDirection.toFixed(0).padStart(3, '0')}/${parsedMetar.wind.speed_kts.toFixed(0).padStart(2, '0')}`;
+
+@@ -224,10 +256,11 @@
+   };
+
+   const syncValuesWithOfp = async () => {
++    const id = ++request.current;
+     try {
+       const parsedMetar: MetarParserType = parseMetar(arrivingMetar);
+
+-      const weightKgs = Math.round(Units.poundToKilogram(totalWeight));
++      const keepWeight = weightSource === 'Manual' || weightSource === 'GW';
+
+       if (!isValidIcao(arrivingAirport)) {
+         toast.error('OFP airport is invalid');
+@@ -236,8 +269,11 @@
+
+       const values: Partial<typeof initialState.landing> = {
+         icao: arrivingAirport,
+-        weight: weightKgs,
+-        windDirection,
++        ...(keepWeight ? {} : {
++          weight: plannedKg,
++          weightTime: plannedKg === undefined ? undefined : syncTime(),
++          weightSource: plannedKg === undefined ? undefined : 'OFP' as const,
++        }),
+         windMagnitude: parsedMetar.wind.speed_kts,
+         windEntry: undefined,
+         temperature: parsedMetar.temperature.celsius,
+@@ -247,27 +283,34 @@
+       try {
+         values.availableRunways = await getRunways(arrivingAirport);
+         const magvar = await getAirportMagVar(arrivingAirport);
++        if (request.current !== id || magvar === null) return;
+
+         const runwayIndex = values.availableRunways.findIndex((r) => r.ident === arrivingRunway);
+         if (runwayIndex >= 0) {
+           const newRunway = values.availableRunways[runwayIndex];
+           const windDirection = Math.round(MathUtils.normalise360(parsedMetar.wind.degrees - magvar));
+
++          values.windDirection = windDirection;
+           values.windEntry = `${windDirection.toFixed(0).padStart(3, '0')}/${parsedMetar.wind.speed_kts}`;
+           values.selectedRunwayIndex = runwayIndex;
+           values.runwayHeading = newRunway.magneticBearing;
+-          values.runwayLength = newRunway.length;
++          values.runwayLength = estimateLda(newRunway);
+           values.slope = -Math.tan(newRunway.gradient * Avionics.Utils.DEG2RAD) * 100;
+           values.elevation = newRunway.elevation;
+         } else {
+           toast.error('Could not find OFP runway!');
++          return;
+         }
+       } catch (e) {
+         toast.error(e);
++        return;
+       }
+
++      if (request.current !== id) return;
++      if (!keepWeight && plannedKg === undefined) toast.warn('Enter landing mass or select current GW');
+       dispatch(setLandingValues(values));
+     } catch (err) {
++      if (id !== request.current) return;
+       showModal(
+         <PromptModal
+           title={t('Performance.Landing.MetarErrorDialogTitle')}
+@@ -281,21 +324,16 @@
+   };
+
+   const handleICAOChange = (icao: string) => {
++    const id = ++request.current;
+     dispatch(clearLandingValues());
+-
+-    dispatch(setLandingValues({ icao }));
++    dispatch(setLandingValues({ icao, weight, weightSource, weightTime }));
+     if (isValidIcao(icao)) {
+       getRunways(icao)
+         .then((runways) => {
+-          dispatch(setLandingValues({ availableRunways: runways }));
+-          if (runways.length > 0) {
+-            handleRunwayChange(0);
+-          } else {
+-            handleRunwayChange(-1);
+-          }
++          if (request.current === id) dispatch(setLandingValues({ availableRunways: runways }));
+         })
+         .catch(() => {
+-          clearAirportRunways();
++          if (request.current === id) clearAirportRunways();
+         });
+     } else {
+       clearAirportRunways();
+@@ -312,7 +350,9 @@
+         setLandingValues({
+           selectedRunwayIndex: runwayIndex,
+           runwayHeading: newRunway.magneticBearing,
+-          runwayLength: newRunway.length,
++          ...((windEntry === '0' || (windEntry && isWindMagnitudeOnly(windEntry)))
++            ? { windDirection: newRunway.magneticBearing } : {}),
++          runwayLength: estimateLda(newRunway),
+           slope,
+           elevation: newRunway.elevation,
+         }),
+@@ -335,9 +375,9 @@
+       setLandingValues({
+         availableRunways: [],
+         selectedRunwayIndex: -1,
+-        runwayBearing: undefined,
++        runwayHeading: undefined,
+         runwayLength: undefined,
+-        runwaySlope: undefined,
++        slope: undefined,
+         elevation: undefined,
+       }),
+     );
+@@ -382,15 +422,10 @@
+   };
+
+   const handleWeightChange = (value: string): void => {
+-    let weight: number | undefined = parseInt(value);
+-
+-    if (Number.isNaN(weight)) {
+-      weight = undefined;
+-    } else if (weightUnit === 'lb') {
+-      weight = Units.poundToKilogram(weight);
+-    }
+-
+-    dispatch(setLandingValues({ weight }));
++    request.current++;
++    const amount = Number(value);
++    const mass = value.trim() && Number.isFinite(amount) ? amount * (weightUnit === 'lb' ? kgPerLb : 1) : undefined;
++    dispatch(setLandingValues({ weight: mass, weightSource: mass === undefined ? undefined : 'Manual', weightTime: undefined }));
+   };
+
+   const handleRunwayHeadingChange = (value: string): void => {
+@@ -401,7 +436,10 @@
+       runwayHeading = undefined;
+     }
+
+-    dispatch(setLandingValues({ runwayHeading }));
++    dispatch(setLandingValues({
++      runwayHeading,
++      ...((windEntry === '0' || (windEntry && isWindMagnitudeOnly(windEntry))) ? { windDirection: runwayHeading } : {}),
++    }));
+   };
+
+   const handleApproachSpeedChange = (value: string): void => {
+@@ -499,13 +537,6 @@
+     dispatch(setLandingValues({ runwayLength }));
+   };
+
+-  const handleOverweightProcedureChange = (newValue: boolean): void => {
+-    clearResult();
+-    const overweightProcedure: boolean = newValue;
+-
+-    dispatch(setLandingValues({ overweightProcedure }));
+-  };
+-
+   const handlePressureChange = (value: string): void => {
+     clearResult();
+     let pressure: number | undefined = parseFloat(value);
+@@ -520,20 +551,15 @@
+   };
+
+   const handleClearInputs = (): void => {
++    request.current++;
+     dispatch(clearLandingValues());
+   };
+
+   const areInputsValid = (): boolean =>
+-    windDirection !== undefined &&
+-    windMagnitude !== undefined &&
+-    weight !== undefined &&
+-    runwayHeading !== undefined &&
+-    approachSpeed !== undefined &&
+-    elevation !== undefined &&
+-    slope !== undefined &&
+-    temperature !== undefined &&
+-    pressure !== undefined &&
+-    runwayLength !== undefined;
++    !!reference && !invalidWeight && !lowSpeed && !overweightProcedure &&
++    [windDirection, windMagnitude, weight, runwayHeading, approachSpeed, elevation, slope, temperature, pressure, runwayLength]
++      .every(Number.isFinite) &&
++    (pressure ?? 0) > 0 && (runwayLength ?? 0) > 0 && (approachSpeed ?? 0) <= 350;
+
+   const handleAutoFill = () => {
+     clearResult();
+@@ -604,7 +630,15 @@
+       <div className="w-full">
+         <div className="flex h-full w-full flex-col justify-between">
+           <div className="mb-4">
+-            <div className="mb-8 mt-4">
++            <div className="mb-4 mt-2">
++              <div className="flex justify-between gap-2 text-sm">
++                <span>WV920 estimate · F-LD includes 15% · Verify LDA</span>
++                <span className={invalidWeight || lowSpeed ? 'text-utility-red' : 'text-theme-highlight'}>
++                  {invalidWeight ? 'Outside 127–191 t' : lowSpeed ? 'Check VAPP' : reference
++                    ? 'Est. VLS ' + Math.ceil(reference.vls) + ' · Normal VAPP ' + reference.vapp + ' kt'
++                    : 'Enter landing weight'}
++                </span>
++              </div>
+               <div className="mt-4 flex flex-row justify-between">
+                 <Label text={t('Performance.Landing.Airport')}>
+                   <SimpleInput
+@@ -821,11 +855,9 @@
+                         weight,
+                         weightUnit as 'kg' | 'lb',
+                         'lb',
+-                        Units.kilogramToPound,
++                        (kg) => Math.round(kg / kgPerLb),
+                       )}
+                       placeholder={weightUnit}
+-                      min={weightUnit === 'kg' ? 127000 : 279987}
+-                      max={weightUnit === 'kg' ? 191000 : 421083}
+                       decimalPrecision={0}
+                       onChange={handleWeightChange}
+                       number
+@@ -841,17 +873,12 @@
+                     />
+                   </div>
+                 </Label>
+-                <Label text={t('Performance.Landing.OverweightProcedure')}>
+-                  <SelectInput
+-                    className="w-64"
+-                    defaultValue={initialState.landing.overweightProcedure}
+-                    value={overweightProcedure}
+-                    onChange={handleOverweightProcedureChange}
+-                    options={[
+-                      { value: false, displayValue: `${t('Performance.Landing.DropDownNo')}` },
+-                      { value: true, displayValue: `${t('Performance.Landing.DropDownYes')}` },
+-                    ]}
+-                  />
++                <Label text="Mass source">
++                  <div className="flex w-64 items-center justify-between gap-2 text-sm">
++                    <span>{weightSource ?? '—'} {weightTime}</span>
++                    <button type="button" title="Use OFP landing weight" className="rounded border px-2 py-1" onClick={() => syncWeight('OFP')}>OFP</button>
++                    <button type="button" title="Use current gross weight" className="rounded border px-2 py-1" onClick={() => syncWeight('GW')}>GW</button>
++                  </div>
+                 </Label>
+                 <Label text={t('Performance.Landing.FlapsConfiguration')}>
+                   <SelectInput
+@@ -930,7 +957,7 @@
+             <OutputDisplay
+               label={t('Performance.Landing.MaximumManual')}
+               value={
+-                distanceUnit === 'ft'
++                !maxAutobrakeLandingDist ? '—' : distanceUnit === 'ft'
+                   ? `${Math.round(Units.metreToFoot(maxAutobrakeLandingDist))}${t('Performance.Landing.UnitFt')}`
+                   : `${maxAutobrakeLandingDist}${t('Performance.Landing.UnitMeter')}`
+               }
+@@ -939,7 +966,7 @@
+             <OutputDisplay
+               label={t('Performance.Landing.Medium')}
+               value={
+-                distanceUnit === 'ft'
++                !mediumAutobrakeLandingDist ? '—' : distanceUnit === 'ft'
+                   ? `${Math.round(Units.metreToFoot(mediumAutobrakeLandingDist))}${t('Performance.Landing.UnitFt')}`
+                   : `${mediumAutobrakeLandingDist}${t('Performance.Landing.UnitMeter')}`
+               }
+@@ -948,7 +975,7 @@
+             <OutputDisplay
+               label={t('Performance.Landing.Low')}
+               value={
+-                distanceUnit === 'ft'
++                !lowAutobrakeLandingDist ? '—' : distanceUnit === 'ft'
+                   ? `${Math.round(Units.metreToFoot(lowAutobrakeLandingDist))}${t('Performance.Landing.UnitFt')}`
+                   : `${lowAutobrakeLandingDist}${t('Performance.Landing.UnitMeter')}`
+               }

@@ -16,8 +16,14 @@ node ./scripts/a339x-takeoff-localization.js
 sed -i 's/\r$//' \
   build-common/src/systems/instruments/src/EFB/Performance/Widgets/TakeoffWidget.tsx \
   build-common/src/systems/instruments/src/EFB/Store/features/performance.ts \
+  build-common/src/systems/shared/src/UniversalConfigProvider.ts \
+  build-common/src/systems/instruments/src/EFB/Performance/Widgets/LandingWidget.tsx \
+  build-common/src/systems/instruments/src/EFB/Performance/Data/Runways.ts \
+  build-common/src/systems/shared/src/performance/landing.ts \
   build-common/src/systems/shared/src/performance/takeoff.ts
 git apply --directory=build-common ./scripts/a339x-takeoff-page.patch
+git apply --directory=build-common ./scripts/a339x-wv920.patch
+git apply --directory=build-common ./scripts/a339x-landing.patch
 
 #remove directory if it exist (with --keep-out only the sources, the finished package stays)
 if [ "$1" == "--keep-out" ]; then

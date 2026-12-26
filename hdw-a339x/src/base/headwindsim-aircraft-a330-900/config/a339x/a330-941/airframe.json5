@@ -23,11 +23,11 @@
     "_engines": "RR TRENT 7000",
     "_developer": "Headwind Simulations",
     "msnReference": "MSN XXXX",
-    "weightVariant": "WV900",
+    "weightVariant": "WV920",
     "designLimits": {
         "weights": {
             "maxGw": 251000,     // kg
-            "maxZfw": 181000,    // kg
+            "maxZfw": 181000,    // kg at TOW <= 247000 kg, then 428000 - TOW
             "minZfw": 127000,    // kg
             "maxGwCg": 41,      // %CG MAC
             "maxZfwCg": 41,     // %CG MAC
