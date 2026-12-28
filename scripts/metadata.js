@@ -13,9 +13,9 @@ const getBranchPreFix = () => {
 
   if (edition === 'stable') {
     return 'rel';
-  } else if (buildInfo?.branch === 'main') {
+  } else if (buildInfo?.branch === 'fs2020-main') {
     return 'dev';
-  } else if (buildInfo?.branch === 'experimental') {
+  } else if (buildInfo?.branch === 'fs2020-experimental') {
     return 'exp';
   } else {
     return `${buildInfo?.branch ?? 'unknown'}`;
