@@ -33,6 +33,7 @@
       "@flybywiresim/navigation-display": ["../../../build-common/src/systems/instruments/src/ND/index.ts"],
       "@flybywiresim/oanc": ["../../../build-common/src/systems/instruments/src/OANC/index.ts"],
       "@flybywiresim/pfd": ["../../../build-common/src/systems/instruments/src/PFD/index.ts"],
+      "@flybywiresim/popup": ["../../../build-common/src/systems/instruments/src/popup/index.ts"],
       "@fmgc/*": ["./fmgc/src/*"],
       "@instruments/common/*": ["./instruments/src/Common/*"],
       "@instruments/FuelSystemPublisher": ["../../../build-a339x/src/systems/instruments/src/MsfsAvionicsCommon/providers/FuelSystemPublisher.ts"],
