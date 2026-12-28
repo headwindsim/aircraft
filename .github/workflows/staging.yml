@@ -1,10 +1,11 @@
-name: staging
+name: Staging - FS2020
 on:
   push:
     tags:
-      - 'v*-alpha*'
-      - 'v*-beta*'
-      - 'v*-rc*'
+      - 'v2020*-alpha*'
+      - 'v2020*-beta*'
+      - 'v2020*-rc*'
+
 jobs:
   build-a339x:
     name: Build and publish A339X

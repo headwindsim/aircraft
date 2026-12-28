@@ -1,8 +1,8 @@
-name: Preview
+name: Preview - FS2020
 on:
   push:
     tags:
-      - 'preview*'
+      - '2020-preview*'
 
 jobs:
   build-a339x:

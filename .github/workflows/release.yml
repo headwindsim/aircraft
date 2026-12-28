@@ -1,11 +1,11 @@
-name: release
+name: Release - FS2020
 on:
   push:
     tags:
-      - 'v*'
-      - '!v*-alpha*'
-      - '!v*-beta*'
-      - '!v*-rc*'
+      - 'v2020*'
+      - '!v2020*-alpha*'
+      - '!v2020*-beta*'
+      - '!v2020*-rc*'
 
 jobs:
   create_github_release:

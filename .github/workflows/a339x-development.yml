@@ -1,8 +1,8 @@
-name: A339X - Development
+name: A339X - Development - FS2020
 on:
   push:
     branches:
-      - main
+      - fs2020-main
     paths:
       - '.github/workflows/a339x-development.yml'
       - 'hdw-common/**'

@@ -1,8 +1,8 @@
-name: A339X - Experimental
+name: A339X - Experimental - FS2020
 on:
   push:
     branches:
-      - experimental
+      - fs2020-experimental
     paths:
       - '.github/workflows/a339x-experimental.yml'
       - 'hdw-common/**'
