@@ -1,4 +1,4 @@
-name: A339X - Experimental
+name: A339X - Experimental - FS2024
 on:
   push:
     branches:

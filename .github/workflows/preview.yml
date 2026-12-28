@@ -1,8 +1,8 @@
-name: Preview
+name: Preview - FS2024
 on:
   push:
     tags:
-      - 'preview*'
+      - '2024.preview*'
 
 jobs:
   build-a339x:

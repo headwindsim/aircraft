@@ -1,10 +1,11 @@
-name: staging
+name: Staging - FS2024
 on:
   push:
     tags:
-      - 'v*-alpha*'
-      - 'v*-beta*'
-      - 'v*-rc*'
+      - 'v2024*-alpha*'
+      - 'v2024*-beta*'
+      - 'v2024*-rc*'
+
 jobs:
   build-a339x:
     name: Build and publish A339X

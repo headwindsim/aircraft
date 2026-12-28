@@ -1,11 +1,11 @@
-name: release
+name: Release - FS2024
 on:
   push:
     tags:
-      - 'v*'
-      - '!v*-alpha*'
-      - '!v*-beta*'
-      - '!v*-rc*'
+      - 'v2024*'
+      - '!v2024*-alpha*'
+      - '!v2024*-beta*'
+      - '!v2024*-rc*'
 
 jobs:
   create_github_release:
