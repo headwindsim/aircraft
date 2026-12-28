@@ -21,7 +21,7 @@ jobs:
       AIRCRAFT_VARIANT: a330-941
     steps:
       - name: Maximize build space
-        uses: AdityaGarg8/remove-unwanted-software@v4.1
+        uses: AdityaGarg8/remove-unwanted-software@v5.1
         with:
           remove-android: 'true'
           remove-dotnet: 'true'
@@ -58,7 +58,7 @@ jobs:
         run: |
           ./scripts/dev-env/run.sh ./scripts/build_a339x.sh --no-tty -j 4
           docker system prune -af
-       name: Build Fragmenter modules
+      - name: Build Fragmenter modules
         run: |
           df -h
           node ./scripts/fragment-a339x.js
