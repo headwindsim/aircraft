@@ -12,6 +12,7 @@ const code = ts.transpileModule(src, {
 let state = [],
   n = 0;
 const react = {
+  __esModule: true,
   useEffect() {},
   useRef() {
     return {};
