@@ -1,18 +1,21 @@
 name: SU95X - Development
+# Automatic runs are turned off, because the SU95X cannot be built at the moment.
+# To turn them on again, remove workflow_dispatch and uncomment the triggers below it.
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - '.github/workflows/su95x-development.yml'
-      - 'hdw-common/**'
-      - 'hdw-su95x/**'
-      - 'scripts/build-su95x.js'
-      - 'scripts/build.sh'
-      - 'igniter.config.mjs'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'flybywire'
+  workflow_dispatch:
+  # push:
+  #   branches:
+  #     - main
+  #   paths:
+  #     - '.github/workflows/su95x-development.yml'
+  #     - 'hdw-common/**'
+  #     - 'hdw-su95x/**'
+  #     - 'scripts/build-su95x.js'
+  #     - 'scripts/build.sh'
+  #     - 'igniter.config.mjs'
+  #     - 'package.json'
+  #     - 'package-lock.json'
+  #     - 'flybywire'
 
 jobs:
   build:

@@ -1,19 +1,22 @@
 name: A333X - Development
+# Automatic runs are turned off, because the A333X cannot be built at the moment.
+# To turn them on again, remove workflow_dispatch and uncomment the triggers below it.
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - '.github/workflows/a333x-development.yml'
-      - 'hdw-common/**'
-      - 'hdw-a333x/**'
-      - 'scripts/build-a333x.js'
-      - 'scripts/build.sh'
-      - 'textures/**'
-      - 'igniter.config.mjs'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'flybywire'
+  workflow_dispatch:
+  # push:
+  #   branches:
+  #     - main
+  #   paths:
+  #     - '.github/workflows/a333x-development.yml'
+  #     - 'hdw-common/**'
+  #     - 'hdw-a333x/**'
+  #     - 'scripts/build-a333x.js'
+  #     - 'scripts/build.sh'
+  #     - 'textures/**'
+  #     - 'igniter.config.mjs'
+  #     - 'package.json'
+  #     - 'package-lock.json'
+  #     - 'flybywire'
 
 jobs:
   build:
