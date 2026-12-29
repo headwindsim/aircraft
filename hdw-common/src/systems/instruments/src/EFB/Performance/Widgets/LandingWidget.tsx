@@ -2,15 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0
 
 import React, { FC, useContext, useEffect, useState } from 'react';
-import { Metar as FbwApiMetar } from '@flybywiresim/api-client';
-import { Metar as MsfsMetar } from '@microsoft/msfs-sdk';
 import {
   Units,
   MetarParserType,
   useSimVar,
   usePersistentProperty,
   parseMetar,
-  ConfigWeatherMap,
   LandingFlapsConfig,
   LandingRunwayConditions,
   MathUtils,
@@ -26,6 +23,7 @@ import { SelectInput } from '../../UtilComponents/Form/SelectInput/SelectInput';
 import { useAppDispatch, useAppSelector } from '../../Store/store';
 import { clearLandingValues, initialState, setLandingValues } from '../../Store/features/performance';
 import { AircraftContext } from '../../AircraftContext';
+import { fetchRawMetarBySource } from '../../Service/WeatherService';
 import {
   isValidIcao,
   isWindMagnitudeAndDirection,
@@ -70,7 +68,6 @@ export const LandingWidget = () => {
 
   const [totalWeight] = useSimVar('TOTAL WEIGHT', 'Pounds', 1000);
   const [autoFillSource, setAutoFillSource] = useState<'METAR' | 'OFP'>('OFP');
-  const [metarSource] = usePersistentProperty('CONFIG_METAR_SRC', 'MSFS');
 
   const { usingMetric } = Units;
 
@@ -176,28 +173,10 @@ export const LandingWidget = () => {
 
     let parsedMetar: MetarParserType | undefined = undefined;
 
-    // Comes from the sim rather than the FBW API
-    if (metarSource === 'MSFS') {
-      let metar: MsfsMetar;
-      try {
-        metar = await Coherent.call('GET_METAR_BY_IDENT', icao);
-        if (metar.icao !== icao.toUpperCase()) {
-          throw new Error('No METAR available');
-        }
-        parsedMetar = parseMetar(metar.metarString);
-      } catch (err) {
-        toast.error(err.message);
-      }
-    } else {
-      try {
-        const response = await FbwApiMetar.get(icao, ConfigWeatherMap[metarSource]);
-        if (!response.metar) {
-          throw new Error('No METAR available');
-        }
-        parsedMetar = parseMetar(response.metar);
-      } catch (err) {
-        toast.error(err.message);
-      }
+    try {
+      parsedMetar = parseMetar(await fetchRawMetarBySource(icao));
+    } catch (err) {
+      toast.error(err.message);
     }
 
     if (parsedMetar === undefined) {
