@@ -19,6 +19,7 @@ docker run \
     -e GITHUB_ACTOR="${GITHUB_ACTOR}" \
     -e GITHUB_REF="${GITHUB_REF}" \
     -e GITHUB_SHA="${GITHUB_SHA}" \
+    -e CDN_BUCKET_DESTINATION="${CDN_BUCKET_DESTINATION}" \
     -v "$(pwd)":/external \
     $IMAGE \
     "$@"

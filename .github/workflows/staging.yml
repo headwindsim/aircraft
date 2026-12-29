@@ -20,6 +20,7 @@ jobs:
       BUILD_DIR_NAME: staging
       AIRCRAFT_PROJECT_PREFIX: a339x
       AIRCRAFT_VARIANT: a330-941
+      CDN_BUCKET_DESTINATION: addons/msfs2020/a339x/staging
     steps:
       - name: Maximize build space
         uses: AdityaGarg8/remove-unwanted-software@v5.1
@@ -80,6 +81,5 @@ jobs:
         env:
           CLOUDFLARE_CDN_ZONE_ID: ${{ secrets.CLOUDFLARE_CDN_ZONE_ID }}
           CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
-          CDN_BUCKET_DESTINATION: addons/msfs2020/a339x/staging
         run: |
           ./scripts/cdn.sh ./build-a339x/out/build-modules $CDN_BUCKET_DESTINATION
