@@ -117,7 +117,7 @@ export class NXApiConnector {
   }
 
   public static async receiveMetar(icao: string, message: WeatherMessage): Promise<AtsuStatusCodes> {
-    const storedMetarSrc = NXDataStore.getLegacy('CONFIG_METAR_SRC', 'MSFS');
+    const storedMetarSrc = NXDataStore.getSetting('CONFIG_METAR_SRC').get();
 
     switch (storedMetarSrc) {
       case 'BATC':

@@ -14,6 +14,7 @@ export interface NXDataStoreSettings {
   ACARS_PROVIDER: 'NONE' | 'HOPPIE' | 'BATC' | 'SAI';
   EFB_UI_THEME: 'orange' | 'blue' | 'dark' | 'light';
   CONFIG_AUTO_SIM_ROUTE_LOAD: boolean;
+  CONFIG_METAR_SRC: 'MSFS' | 'NOAA' | 'PILOTEDGE' | 'VATSIM' | 'BATC' | 'SAI';
   CONFIG_USING_METRIC_UNIT: boolean;
 }
 
@@ -27,6 +28,7 @@ export class NXDataStore {
   private static readonly settingsDefaultValues: { [k in keyof NXDataStoreSettings]: NXDataStoreSettings[k] } = {
     ACARS_PROVIDER: 'NONE',
     CONFIG_AUTO_SIM_ROUTE_LOAD: false,
+    CONFIG_METAR_SRC: 'MSFS',
     CONFIG_USING_METRIC_UNIT: true,
     EFB_UI_THEME: 'orange',
   };
@@ -136,7 +138,7 @@ export class NXDataStore {
     const rawValue = JSON.stringify(value);
 
     NXDataStore.setRaw(key, rawValue);
-    this.listener.triggerToAllSubscribers('FBW_NXDATASTORE_UPDATE', key, rawValue);
+    this.listener.triggerToAllSubscribers('HDW_NXDATASTORE_UPDATE', key, rawValue);
   }
 
   /**
