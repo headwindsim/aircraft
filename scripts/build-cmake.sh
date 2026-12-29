@@ -36,12 +36,20 @@ while [ $# -gt 0 ]; do
 shift
 done
 
-SU95X_WASM_OUT_DIR="../build-su95x/out/headwindsim-aircraft-su100-95/SimObjects/Airplanes/Headwind_SU95/panel"
-if [ ! -d "$SU95X_WASM_OUT_DIR" ]; then
-  echo "$SU95X_WASM_OUT_DIR directory does not exist."
-  mkdir -p $SU95X_WASM_OUT_DIR
-  echo "$SU95X_WASM_OUT_DIR directory created."
-fi
+# The root CMakeLists.txt sets which aircraft is built, scripts/build.sh switches it.
+WASM_OUT_DIRS=(
+  "../build-a339x/out/headwindsim-aircraft-a330-900/SimObjects/Airplanes/Headwind_A330neo/panel"
+  "../build-a333x/out/headwindsim-aircraft-a330-300/SimObjects/Airplanes/Headwind_A330_300/panel"
+  "../build-su95x/out/headwindsim-aircraft-su100-95/SimObjects/Airplanes/Headwind_SU95/panel"
+)
+for WASM_OUT_DIR in "${WASM_OUT_DIRS[@]}"; do
+  # skip aircraft whose sources have not been copied
+  if [ -d "${WASM_OUT_DIR%%/out/*}/src" ] && [ ! -d "$WASM_OUT_DIR" ]; then
+    echo "$WASM_OUT_DIR directory does not exist."
+    mkdir -p "$WASM_OUT_DIR"
+    echo "$WASM_OUT_DIR directory created."
+  fi
+done
 
 echo "Toolchain versions:"
 cmake --version

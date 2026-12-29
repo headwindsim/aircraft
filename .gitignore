@@ -23,9 +23,6 @@
 !CLAUDE.md
 
 !igniter.config.mjs
-!a333x-igniter.config.mjs
-!a339x-igniter.config.mjs
-!su95x-igniter.config.mjs
 !jsconfig.json
 
 Cargo.toml

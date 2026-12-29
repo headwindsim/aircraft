@@ -41,37 +41,26 @@ For Git Bash/Linux:
 ```shell
 ./scripts/dev-env/run.sh ./scripts/setup.sh
 ```
-#### 2. As next step we will copy the original source files and copy-over our source files.
+#### 2. Build the aircraft you want by running following command. It first merges the FlyByWire sources with our source files.
 
 For powershell:
 ```shell
-.\scripts\dev-env\run.cmd ./scripts/copy_a339x.sh
-.\scripts\dev-env\run.cmd ./scripts/copy_a333x.sh
-.\scripts\dev-env\run.cmd ./scripts/copy_su95x.sh
+.\scripts\dev-env\run.cmd ./scripts/build.sh -r "a339x"
+.\scripts\dev-env\run.cmd ./scripts/build.sh -r "a333x"
+.\scripts\dev-env\run.cmd ./scripts/build.sh -r "su95x"
 ```
 For Git Bash/Linux:
 ```shell
-./scripts/copy_a339x.sh
-./scripts/copy_a333x.sh
-./scripts/copy_su95x.sh
+./scripts/dev-env/run.sh ./scripts/build.sh -r "a339x"
+./scripts/dev-env/run.sh ./scripts/build.sh -r "a333x"
+./scripts/dev-env/run.sh ./scripts/build.sh -r "su95x"
 ```
 
-#### 3. Build all A32NX module by running following command on powershell.
+- Without `-r`, all aircraft are built one after another.
+- Append further `-r` args to only build selected parts, for example `-r "a339x" -r "PFD"`.
+- Only what has changed is built again. Add `-clean` to build from scratch.
 
-For powershell:
-```shell
-.\scripts\dev-env\run.cmd ./scripts/build_a339x.sh
-.\scripts\dev-env\run.cmd ./scripts/build_a333x.sh
-.\scripts\dev-env\run.cmd ./scripts/build_su95x.sh
-```
-For Git Bash/Linux:
-```shell
-./scripts/dev-env/run.sh ./scripts/build_a339x.sh
-./scripts/dev-env/run.sh ./scripts/build_a333x.sh
-./scripts/dev-env/run.sh ./scripts/build_su95x.sh
-```
-
-#### 4. The package is now ready to use. Copy the folder "headwind-aircraft-a330-900" to your Community Package folder in MSFS.
+#### 3. The package is now ready to use. Copy the folder "headwind-aircraft-a330-900" to your Community Package folder in MSFS.
 
 ## Open source
 Open Source Projects contributing to the realisation of this MSFS A330-900 Neo :

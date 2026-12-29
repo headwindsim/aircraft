@@ -11,8 +11,8 @@ on:
       - 'hdw-common/**'
       - 'hdw-su95x/**'
       - 'scripts/build-su95x.js'
-      - 'scripts/build-su95x.sh'
-      - 'su95x-igniter.config.mjs'
+      - 'scripts/build.sh'
+      - 'igniter.config.mjs'
       - 'package.json'
       - 'package-lock.json'
 
@@ -48,12 +48,9 @@ jobs:
       - name: Setup Package
         run: |
           ./scripts/dev-env/run.sh ./scripts/setup.sh --clean
-      - name: Copy Sources
-        run: |
-          ./scripts/dev-env/run.sh ./scripts/copy_su95x.sh
       - name: Build SU95X Package
         run: |
-          ./scripts/dev-env/run.sh ./scripts/build_su95x.sh --no-tty -j 4
+          ./scripts/dev-env/run.sh ./scripts/build.sh -r "su95x" --no-tty -j 4
           docker system prune -af
       - name: Generate install.json
         run: |

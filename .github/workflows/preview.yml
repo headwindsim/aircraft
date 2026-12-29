@@ -50,12 +50,9 @@ jobs:
           ./scripts/dev-env/run.sh ./scripts/setup.sh --clean
           sudo apt-get update
           sudo apt-get install -y rclone
-      - name: Copy Sources
-        run: |
-          ./scripts/dev-env/run.sh ./scripts/copy_a339x.sh
       - name: Build A339X Package
         run: |
-          ./scripts/dev-env/run.sh ./scripts/build_a339x.sh --no-tty -j 4
+          ./scripts/dev-env/run.sh ./scripts/build.sh -r "a339x" --no-tty -j 4
           docker system prune -af
       - name: Build Fragmenter modules
         run: |
