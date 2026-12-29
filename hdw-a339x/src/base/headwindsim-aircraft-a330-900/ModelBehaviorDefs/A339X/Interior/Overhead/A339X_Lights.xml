@@ -29,7 +29,7 @@
                     p0 0 max 2 min (&gt;L:A32NX_LIGHTS_NAV_LOGO)
                 </SET_CODE>
                 <INIT_CODE>
-                    (L:A32NX_LIGHTS_NAV_LOGO) 0 == if{
+                    (L:A32NX_LIGHTS_NAV_LOGO) s0 0 == if{
                         0 (&gt;A:LIGHT NAV)
                         0 (&gt;A:LIGHT LOGO)
                         0 0 (&gt;K:2:NAV_LIGHTS_SET)
@@ -74,15 +74,15 @@
                 <LOCAL_VAR_TO_WATCH_0>A32NX_LIGHTS_NAV_LOGO</LOCAL_VAR_TO_WATCH_0>
                 <SIMVAR_TO_WATCH_0>LIGHT NAV</SIMVAR_TO_WATCH_0>
                 <SIMVAR_TO_WATCH_1>LIGHT LOGO</SIMVAR_TO_WATCH_1>
-                <BINDING_SET_0>Off</BINDING_SET_0>
+                <BINDING_SET_0>OFF</BINDING_SET_0>
                 <BINDING_SET_0_EVENT_ID/>
                 <BINDING_SET_0_PARAM_0>0</BINDING_SET_0_PARAM_0>
                 <BINDING_SET_0_PARAM_0_IS_DYNAMIC>False</BINDING_SET_0_PARAM_0_IS_DYNAMIC>
-                <BINDING_SET_1>SYS1</BINDING_SET_1>
+                <BINDING_SET_1>SYS_1</BINDING_SET_1>
                 <BINDING_SET_1_EVENT_ID/>
                 <BINDING_SET_1_PARAM_0>1</BINDING_SET_1_PARAM_0>
                 <BINDING_SET_1_PARAM_0_IS_DYNAMIC>False</BINDING_SET_1_PARAM_0_IS_DYNAMIC>
-                <BINDING_SET_2>SYS2</BINDING_SET_2>
+                <BINDING_SET_2>SYS_2</BINDING_SET_2>
                 <BINDING_SET_2_EVENT_ID/>
                 <BINDING_SET_2_PARAM_0>2</BINDING_SET_2_PARAM_0>
                 <BINDING_SET_2_PARAM_0_IS_DYNAMIC>False</BINDING_SET_2_PARAM_0_IS_DYNAMIC>
