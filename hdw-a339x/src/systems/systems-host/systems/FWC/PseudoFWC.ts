@@ -2107,6 +2107,7 @@ export class PseudoFWC {
   private readonly ac2BusPoweredVar = RegisteredSimVar.createBoolean('L:A32NX_ELEC_AC_2_BUS_IS_POWERED');
   private readonly bat2PbAutoVar = RegisteredSimVar.createBoolean('L:A32NX_OVHD_ELEC_BAT_2_PB_IS_AUTO');
 
+  private readonly elecContactor3XGBVar = RegisteredSimVar.createBoolean('L:A32NX_ELEC_CONTACTOR_3XG_B_IS_CLOSED');
   private readonly elecContactor3XGVar = RegisteredSimVar.createBoolean('L:A32NX_ELEC_CONTACTOR_3XG_IS_CLOSED');
 
   private readonly avionicsVentExtractPbVar = RegisteredSimVar.createBoolean('L:A32NX_VENTILATION_EXTRACT_TOGGLE');
@@ -2184,7 +2185,7 @@ export class PseudoFWC {
     this.sdac00210Word.setBitValue(24, !this.bat2PbAutoVar.get());
     this.sdac00211Word.set(0);
     this.sdac00211Word.setSsm(Arinc429SignStatusMatrix.NormalOperation);
-    this.sdac00211Word.setBitValue(15, this.elecContactor3XGVar.get());
+    this.sdac00211Word.setBitValue(15, this.elecContactor3XGVar.get() || this.elecContactor3XGBVar.get());
 
     this.sdac00300Word.set(0);
     this.sdac00300Word.setSsm(Arinc429SignStatusMatrix.NormalOperation);
@@ -2297,7 +2298,7 @@ export class PseudoFWC {
     const radioHeight1 = this.radioHeight1.setFromSimVar('L:A32NX_RA_1_RADIO_ALTITUDE');
     const radioHeight2 = this.radioHeight2.setFromSimVar('L:A32NX_RA_2_RADIO_ALTITUDE');
 
-    this.extPwrConnected.set(SimVar.GetSimVarValue('L:A32NX_ELEC_CONTACTOR_3XG_IS_CLOSED', 'bool'));
+    this.extPwrConnected.set(this.elecContactor3XGVar.get() || this.elecContactor3XGBVar.get());
 
     /* ENGINE AND THROTTLE acquisition */
 
