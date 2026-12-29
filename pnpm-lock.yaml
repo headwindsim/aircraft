@@ -24,8 +24,8 @@ importers:
         specifier: ^1.6.0
         version: 1.7.5
       '@microsoft/msfs-sdk':
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^2.3.0
+        version: 2.3.3
       '@react-hook/mouse-position':
         specifier: ~4.1.0
         version: 4.1.3(react@17.0.2)
@@ -1545,8 +1545,8 @@ packages:
     engines: {node: '>=11.0.0', npm: '>=6.0.0'}
     hasBin: true
 
-  '@microsoft/msfs-sdk@0.8.0':
-    resolution: {integrity: sha512-8dDatqOvuj8NTV1bnVDBxHHKm156ugm5r10wMW2+sxC7L1EOJJudVkzbpNdmakzt3DVruKs7KkGpW4Zc6CVW3A==}
+  '@microsoft/msfs-sdk@2.3.3':
+    resolution: {integrity: sha512-MWeuPSgq/RdtcWZ5/ZThrZzPpIgJLCjwtI52R+r9xZGsq+2gmnmytN+SeSciw683l+vUEYcYRP1avaxfwCUxuA==}
 
   '@navigraph/app@1.3.5':
     resolution: {integrity: sha512-TyfqLvc9AsyXFSaExj0wpo80Qrl/uPYXs1PTx3zVRUSAoGAtsqawtKLC1AFGtfz2EzF/IAeQ3+RMSS24ykFWAA==}
@@ -6817,7 +6817,7 @@ snapshots:
       - encoding
       - utf-8-validate
 
-  '@microsoft/msfs-sdk@0.8.0': {}
+  '@microsoft/msfs-sdk@2.3.3': {}
 
   '@navigraph/app@1.3.5': {}
 
