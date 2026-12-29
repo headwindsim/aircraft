@@ -3,7 +3,7 @@
 
 /* eslint-disable max-len */
 import React, { useState } from 'react';
-import { AirframeType, Units, useSimVar } from '@flybywiresim/fbw-sdk';
+import { AirframeType, Units, useSimVar } from '@flybywiresim/fbw-sdk-react';
 import { isSimbriefDataLoaded } from '@flybywiresim/flypad';
 import { A330Fuel } from './A330_941/A330Fuel';
 import { SU95Fuel } from './SU100_95/SU95Fuel';

@@ -23,6 +23,9 @@ text {
   fill: $colour-main;
   letter-spacing: 3px;
 }
+.hidden {
+  display: none;
+}
 .direction {
   text-anchor: start;
 }
