@@ -1240,6 +1240,8 @@ export class PseudoFWC {
 
   private readonly lgDownlockedFor10Seconds = new NXLogicConfirmNode(10, true);
 
+  private readonly lgDoorNotClosed = Subject.create(false);
+
   private readonly lgciu1OnGroundDisagreeConf = new NXLogicConfirmNode(1, true);
 
   private readonly lgciu1OnGroundAgreeConf = new NXLogicConfirmNode(0.5, true);
@@ -3746,6 +3748,18 @@ export class PseudoFWC {
     );
 
     this.lgDownlockedFor10Seconds.write(this.lgDownlocked.get(), deltaTime);
+
+    this.lgDoorNotClosed.set(
+      (lgciu1DiscreteWord1Invalid && lgciu2DiscreteWord1Invalid) ||
+        [17, 18, 19].some((doorBit) => {
+          const lgciu1DoorNotClosed = this.lgciu1DiscreteWord1.bitValueOr(doorBit, false);
+          const lgciu2DoorNotClosed = this.lgciu2DiscreteWord1.bitValueOr(doorBit, false);
+          return (
+            (lgciu1DoorNotClosed && lgciu2DoorNotClosed) ||
+            (lgciu1Or2DiscreteWord1Invalid && (lgciu1DoorNotClosed || lgciu2DoorNotClosed))
+          );
+        }),
+    );
 
     this.phase84s5Trigger.write(this.fwcFlightPhase.get() === 8, deltaTime);
     this.groundSpoiler5sDelayed.write(
@@ -6264,26 +6278,32 @@ export class PseudoFWC {
     },
     3200130: {
       // GEAR NOT UPLOCKED
+      // The A330 has two procedures, depending on whether the gear rests on the closed doors or a door is not closed
       flightPhaseInhib: [3, 4, 7, 8, 9, 10],
       simVarIsActive: this.gearNotUplockedWarning,
-      whichCodeToReturn: () => [
-        0,
-        !this.lgDownlocked.get() ? 1 : null,
-        !this.gearNotUplockedRecycleMemoryNode.read() && !this.adr123CasAbove250Kts.get() ? 2 : null,
-        !this.gearNotUplockedRecycleMemoryNode.read() &&
-        !this.adr123CasAbove250Kts.get() &&
-        !this.lgDownlockedFor10Seconds.read()
-          ? 3
-          : null,
-        !this.adr123CasAbove250Kts.get() && !this.lgDownlockedFor10Seconds.read() ? 4 : null,
-        this.lgDownlocked.get() ? 5 : null,
-        !this.lgDownlocked.get() ? 6 : null, // TODO: !Check one door not closed
-        !this.aircraftOnGround.get() ? 7 : null, // TODO: Check engines out
-        !this.aircraftOnGround.get() ? 8 : null, // TODO: Check engines out
-      ],
+      whichCodeToReturn: () => {
+        const gearRestsOnDoors = !this.gearLockedUp.get() && !this.lgDownlocked.get() && !this.lgDoorNotClosed.get();
+        const recycle = !gearRestsOnDoors && !this.gearNotUplockedRecycleMemoryNode.read();
+        const selectDown = !gearRestsOnDoors && !this.lgDownlockedFor10Seconds.read();
+        const inFlightWithEngine = !this.aircraftOnGround.get() && !this.engine1And2NotRunningInAirFor5Seconds.read();
+
+        return [
+          0,
+          !gearRestsOnDoors && !this.lgDownlocked.get() ? 1 : null,
+          (recycle || selectDown) && this.adr123CasAbove250Kts.get() ? 2 : null,
+          recycle ? 3 : null,
+          recycle && selectDown ? 4 : null,
+          selectDown ? 5 : null,
+          this.lgDownlocked.get() ? 6 : null,
+          gearRestsOnDoors ? 7 : null,
+          inFlightWithEngine ? 8 : null,
+          inFlightWithEngine ? 9 : null,
+        ];
+      },
       codesToReturn: [
         '320013001',
         '320013002',
+        '320013010',
         '320013003',
         '320013004',
         '320013005',
@@ -6408,26 +6428,14 @@ export class PseudoFWC {
       simVarIsActive: MappedSubject.create(SubscribableMapFunctions.and(), this.toConfigOrPhase3, this.brakesHot),
       whichCodeToReturn: () => [
         0,
-        !this.aircraftOnGround.get() ? 1 : null,
+        [1, 2].includes(this.fwcFlightPhase.get()) && !this.brakeFan.get() ? 1 : null,
         [1, 10].includes(this.fwcFlightPhase.get()) ? 2 : null,
-        !this.aircraftOnGround.get() ? 3 : null,
-        [1, 2].includes(this.fwcFlightPhase.get()) && !this.brakeFan.get() ? 4 : null,
-        this.aircraftOnGround.get() ? 5 : null,
+        this.aircraftOnGround.get() ? 3 : null,
+        !this.aircraftOnGround.get() ? 4 : null,
+        !this.aircraftOnGround.get() ? 5 : null,
         !this.aircraftOnGround.get() ? 6 : null,
-        !this.aircraftOnGround.get() ? 7 : null,
-        !this.aircraftOnGround.get() ? 8 : null,
       ],
-      codesToReturn: [
-        '320001001',
-        '320001002',
-        '320001003',
-        '320001004',
-        '320001005',
-        '320001006',
-        '320001007',
-        '320001008',
-        '320001009',
-      ],
+      codesToReturn: ['320001001', '320001005', '320001003', '320001006', '320001004', '320001002', '320001007'],
       memoInhibit: () => false,
       failure: 2,
       sysPage: EcamSysPage.WHEEL,

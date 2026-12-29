@@ -3745,6 +3745,7 @@ struct A320HydraulicBrakeSteerComputerUnit {
 
     brake_temperature_ids: [VariableIdentifier; 8],
     brake_temperatures: [Option<ThermodynamicTemperature>; 8],
+    brakes_hot: bool,
 
     normal_brakes_available: bool,
     should_disable_auto_brake_when_retracting: DelayedTrueLogicGate,
@@ -3794,7 +3795,10 @@ impl A320HydraulicBrakeSteerComputerUnit {
 
     const PILOT_INPUT_DETECTION_TRESHOLD: f64 = 0.2;
 
-    const BRAKES_HOT_THRESHOLD_CELSIUS: f64 = 300.;
+    // The brakes are considered hot as soon as one of them is above the high threshold,
+    // until all of them are below the low threshold.
+    const BRAKES_HOT_THRESHOLD_HI_CELSIUS: f64 = 300.;
+    const BRAKES_HOT_THRESHOLD_LO_CELSIUS: f64 = 290.;
 
     fn new(context: &mut InitContext) -> Self {
         Self {
@@ -3824,6 +3828,7 @@ impl A320HydraulicBrakeSteerComputerUnit {
             brake_temperature_ids: [1, 2, 3, 4, 5, 6, 7, 8]
                 .map(|index| context.get_identifier(format!("REPORTED_BRAKE_TEMPERATURE_{index}"))),
             brake_temperatures: [None; 8],
+            brakes_hot: false,
             normal_brakes_available: false,
             should_disable_auto_brake_when_retracting: DelayedTrueLogicGate::new(
                 Duration::from_secs_f64(Self::AUTOBRAKE_GEAR_RETRACTION_DURATION_S),
@@ -3926,6 +3931,7 @@ impl A320HydraulicBrakeSteerComputerUnit {
         ) {
             *brake_temperature = sensor.signal();
         }
+        self.update_brakes_hot();
 
         self.brake_fan_running = brake_fan_panel.brake_fan_pb_is_pressed();
 
@@ -4068,10 +4074,19 @@ impl A320HydraulicBrakeSteerComputerUnit {
         &self.alternate_brake_outputs
     }
 
+    fn update_brakes_hot(&mut self) {
+        let was_hot = self.brakes_hot;
+
+        self.brakes_hot = self.brake_temperatures.iter().flatten().any(|t| {
+            let temperature = t.get::<degree_celsius>();
+
+            temperature > Self::BRAKES_HOT_THRESHOLD_HI_CELSIUS
+                || (was_hot && temperature >= Self::BRAKES_HOT_THRESHOLD_LO_CELSIUS)
+        });
+    }
+
     fn brakes_hot(&self) -> bool {
-        self.brake_temperatures.iter().any(|t| {
-            t.is_some_and(|t| t.get::<degree_celsius>() >= Self::BRAKES_HOT_THRESHOLD_CELSIUS)
-        })
+        self.brakes_hot
     }
 }
 impl SimulationElement for A320HydraulicBrakeSteerComputerUnit {
@@ -6236,6 +6251,64 @@ impl SimulationElement for A330TiltingGears {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    mod brakes_hot {
+        use super::*;
+        use rstest::rstest;
+        use systems::simulation::test::{ElementCtorFn, SimulationTestBed};
+
+        fn celsius(temperature: f64) -> Option<ThermodynamicTemperature> {
+            Some(ThermodynamicTemperature::new::<degree_celsius>(temperature))
+        }
+
+        /// Feeds the temperatures in °C of one brake to the brake computer, one after the other,
+        /// while the other brakes stay at the given temperature.
+        fn brakes_hot_after(temperatures: &[f64], other_brakes: f64) -> bool {
+            let mut test_bed =
+                SimulationTestBed::from(ElementCtorFn(A320HydraulicBrakeSteerComputerUnit::new));
+
+            for temperature in temperatures {
+                test_bed.command_element(|computer| {
+                    computer.brake_temperatures = [celsius(other_brakes); 8];
+                    computer.brake_temperatures[5] = celsius(*temperature);
+                    computer.update_brakes_hot();
+                });
+            }
+
+            test_bed.query_element(|computer| computer.brakes_hot())
+        }
+
+        #[rstest]
+        #[case::cold(&[20.], false)]
+        #[case::heating_up_below_300(&[20., 289., 295., 300.], false)]
+        #[case::above_300(&[20., 301.], true)]
+        #[case::cooling_down_above_290(&[301., 299., 291.], true)]
+        #[case::cooled_down_below_290(&[301., 295., 289.], false)]
+        #[case::heating_up_again_below_300(&[301., 289., 295.], false)]
+        fn one_brake(#[case] temperatures: &[f64], #[case] expected: bool) {
+            assert_eq!(brakes_hot_after(temperatures, 20.), expected);
+        }
+
+        #[test]
+        fn stay_hot_until_all_brakes_are_below_290() {
+            assert!(brakes_hot_after(&[301., 280.], 295.));
+        }
+
+        #[test]
+        fn are_not_hot_without_temperature_signal() {
+            let mut test_bed =
+                SimulationTestBed::from(ElementCtorFn(A320HydraulicBrakeSteerComputerUnit::new));
+
+            test_bed.command_element(|computer| {
+                computer.brake_temperatures = [celsius(350.); 8];
+                computer.update_brakes_hot();
+                computer.brake_temperatures = [None; 8];
+                computer.update_brakes_hot();
+            });
+
+            assert!(!test_bed.query_element(|computer| computer.brakes_hot()));
+        }
+    }
 
     mod a320_hydraulics {
         use super::*;
