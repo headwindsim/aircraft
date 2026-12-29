@@ -285,7 +285,7 @@
 -          qnh: parsedMetar.barometer.mb,
 -        }),
 -      );
--    } catch (err) {
+-    } catch (_err) {
 -      toast.error('Could not fetch airport');
 -    }
 +    toast.error(`No METAR available for ${airport}. Enter weather manually.`);

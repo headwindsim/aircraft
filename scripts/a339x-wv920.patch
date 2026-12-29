@@ -1,7 +1,7 @@
 --- a/src/systems/instruments/src/EFB/Performance/Widgets/TakeoffWidget.tsx
 +++ b/src/systems/instruments/src/EFB/Performance/Widgets/TakeoffWidget.tsx
 @@ -21,6 +21,7 @@
- } from '@flybywiresim/fbw-sdk';
+ } from '@flybywiresim/fbw-sdk-react';
  import { toast } from 'react-toastify';
  import { Calculator, CloudArrowDown, Trash } from 'react-bootstrap-icons';
 +import { checkWv920, maxZfwForTow } from '../Wv920';

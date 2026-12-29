@@ -243,7 +243,7 @@
 +      if (request.current !== id) return;
 +      if (!keepWeight && plannedKg === undefined) toast.warn('Enter landing mass or select current GW');
        dispatch(setLandingValues(values));
-     } catch (err) {
+     } catch (_err) {
 +      if (id !== request.current) return;
        showModal(
          <PromptModal
