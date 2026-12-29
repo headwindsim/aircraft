@@ -92,7 +92,7 @@
 +  const [totalWeight] = useSimVar('TOTAL WEIGHT', 'kilograms', 1000);
 +  const request = useRef(0);
    const [autoFillSource, setAutoFillSource] = useState<'METAR' | 'OFP'>('OFP');
-   const [metarSource] = usePersistentProperty('CONFIG_METAR_SRC', 'MSFS');
+   const [metarSource] = usePersistentSetting('CONFIG_METAR_SRC');
 
 @@ -90,6 +97,8 @@
      temperature,

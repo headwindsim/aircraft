@@ -25,7 +25,7 @@
 
 -  const [autoFillSource, setAutoFillSource] = useState<'METAR' | 'OFP'>('OFP');
 +  const weatherRequest = useRef(0);
-   const [metarSource] = usePersistentProperty('CONFIG_METAR_SRC', 'MSFS');
+   const [metarSource] = usePersistentSetting('CONFIG_METAR_SRC');
 
    const { usingMetric: usingMetricPinProg } = Units;
 @@ -81,6 +81,11 @@ export const TakeoffWidget = () => {
@@ -832,8 +832,8 @@
 -                        value={temperatureUnit}
 -                        className="w-20 rounded-l-none"
 -                        options={[
--                          { value: 'C', displayValue: 'C' },
--                          { value: 'F', displayValue: 'F' },
+-                          { value: 'C', displayValue: '°C' },
+-                          { value: 'F', displayValue: '°F' },
 -                        ]}
 -                        onChange={(newValue: 'C' | 'F') => setTemperatureUnit(newValue)}
 -                      />
@@ -1090,8 +1090,8 @@
 -                        { value: 1, displayValue: 'CONF 1+F' },
 -                        { value: 2, displayValue: 'CONF 2' },
 -                        { value: 3, displayValue: 'CONF 3' },
-+                        { value: 'C', displayValue: 'C' },
-+                        { value: 'F', displayValue: 'F' },
++                        { value: 'C', displayValue: '°C' },
++                        { value: 'F', displayValue: '°F' },
                        ]}
 +                      onChange={(newValue: 'C' | 'F') => setTemperatureUnit(newValue)}
 +                    />
