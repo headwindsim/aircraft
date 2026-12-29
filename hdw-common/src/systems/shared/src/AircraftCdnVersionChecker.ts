@@ -32,15 +32,6 @@ interface CdnBuild {
 }
 
 /**
- * How builds from a CDN folder are presented to the user.
- */
-interface CdnEdition {
-  name: string;
-  /** How many days newer the build on the CDN must be before the user is notified. */
-  graceDays: number;
-}
-
-/**
  * Structure of the version info.
  */
 export interface VersionInfoData {
@@ -72,13 +63,13 @@ export enum FbwBuildEdition {
 export class AircraftCdnVersionChecker {
   private static readonly CDN_URL = 'https://cdn.headwindsim.net';
 
-  /** The CDN folders of the aircraft. Development and experimental get new builds too often to notify about each one. */
-  private static readonly CDN_EDITIONS: Record<string, CdnEdition | undefined> = {
-    release: { name: 'Stable', graceDays: 0 },
-    staging: { name: 'Staging', graceDays: 0 },
-    preview: { name: 'Preview', graceDays: 0 },
-    development: { name: 'Development', graceDays: 3 },
-    experimental: { name: 'Experimental', graceDays: 3 },
+  /** The names of the CDN folders of the aircraft as they are shown to the user. */
+  private static readonly CDN_EDITIONS: Record<string, string | undefined> = {
+    release: 'Stable',
+    staging: 'Staging',
+    preview: 'Preview',
+    development: 'Development',
+    experimental: 'Experimental',
   };
 
   private static versionChecked = false;
@@ -256,30 +247,17 @@ export class AircraftCdnVersionChecker {
    */
   private static checkOutdated(buildInfo: BuildInfo, cdnBuild: CdnBuild, bus: EventBus): boolean {
     const folder = buildInfo.cdnPath.split('/').pop() ?? '';
-    const edition = this.CDN_EDITIONS[folder] ?? { name: folder, graceDays: 0 };
+    const edition = this.CDN_EDITIONS[folder] ?? folder;
     const built = new Date(buildInfo.built);
 
-    if (buildInfo.cdnVersion === cdnBuild.version || cdnBuild.uploaded <= this.addDays(built, edition.graceDays)) {
+    if (buildInfo.cdnVersion === cdnBuild.version || cdnBuild.uploaded <= built) {
       return false;
     }
 
     const currentVersion = `${buildInfo.cdnVersion} (${built.toUTCString()})`;
     const newestVersion = `${cdnBuild.version} (${cdnBuild.uploaded.toUTCString()})`;
-    this.showVersionPopup(bus, edition.name, currentVersion, newestVersion);
+    this.showVersionPopup(bus, edition, currentVersion, newestVersion);
     return true;
-  }
-
-  /**
-   * Adds a given number of days to a given Date object
-   *
-   * @param date
-   * @param days
-   * @private
-   */
-  private static addDays(date: Date, days: number): Date {
-    const result = new Date(date);
-    result.setDate(date.getDate() + days);
-    return result;
   }
 
   /**
