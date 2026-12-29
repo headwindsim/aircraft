@@ -1,20 +1,23 @@
 name: SU95X - PR
+# Automatic runs are turned off, because the SU95X cannot be built at the moment.
+# To turn them on again, remove workflow_dispatch and uncomment the triggers below it.
 on:
-  pull_request:
-    types:
-      - opened
-      - synchronize
-      - reopened
-      - ready_for_review
-    paths:
-      - '.github/workflows/su95x-pr.yml'
-      - 'hdw-common/**'
-      - 'hdw-su95x/**'
-      - 'scripts/build-su95x.js'
-      - 'scripts/build.sh'
-      - 'igniter.config.mjs'
-      - 'package.json'
-      - 'package-lock.json'
+  workflow_dispatch:
+  # pull_request:
+  #   types:
+  #     - opened
+  #     - synchronize
+  #     - reopened
+  #     - ready_for_review
+  #   paths:
+  #     - '.github/workflows/su95x-pr.yml'
+  #     - 'hdw-common/**'
+  #     - 'hdw-su95x/**'
+  #     - 'scripts/build-su95x.js'
+  #     - 'scripts/build.sh'
+  #     - 'igniter.config.mjs'
+  #     - 'package.json'
+  #     - 'package-lock.json'
 
 jobs:
   build:

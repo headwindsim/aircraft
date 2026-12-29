@@ -1,20 +1,23 @@
 name: A333X - PR
+# Automatic runs are turned off, because the A333X cannot be built at the moment.
+# To turn them on again, remove workflow_dispatch and uncomment the triggers below it.
 on:
-  pull_request:
-    types:
-      - opened
-      - synchronize
-      - reopened
-      - ready_for_review
-    paths:
-      - '.github/workflows/a333x-pr.yml'
-      - 'hdw-common/**'
-      - 'hdw-a333x/**'
-      - 'scripts/build-a333x.js'
-      - 'scripts/build.sh'
-      - 'igniter.config.mjs'
-      - 'package.json'
-      - 'package-lock.json'
+  workflow_dispatch:
+  # pull_request:
+  #   types:
+  #     - opened
+  #     - synchronize
+  #     - reopened
+  #     - ready_for_review
+  #   paths:
+  #     - '.github/workflows/a333x-pr.yml'
+  #     - 'hdw-common/**'
+  #     - 'hdw-a333x/**'
+  #     - 'scripts/build-a333x.js'
+  #     - 'scripts/build.sh'
+  #     - 'igniter.config.mjs'
+  #     - 'package.json'
+  #     - 'package-lock.json'
 
 jobs:
   build:
