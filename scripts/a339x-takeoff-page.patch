@@ -1,23 +1,44 @@
 --- a/src/systems/instruments/src/EFB/Performance/Widgets/TakeoffWidget.tsx
 +++ b/src/systems/instruments/src/EFB/Performance/Widgets/TakeoffWidget.tsx
-@@ -4,7 +4,7 @@
+@@ -4,23 +4,27 @@
 
  /* eslint-disable max-len */
 
 -import React, { FC, useContext, useState } from 'react';
 +import React, { FC, useContext, useRef } from 'react';
- import { Metar as FbwApiMetar } from '@flybywiresim/api-client';
- import { Metar as MsfsMetar } from '@microsoft/msfs-sdk';
++import { Metar as FbwApiMetar } from '@flybywiresim/api-client';
++import { Metar as MsfsMetar } from '@microsoft/msfs-sdk';
  import {
-@@ -23,7 +23,6 @@ import { toast } from 'react-toastify';
+   Units,
+   MetarParserType,
+   usePersistentProperty,
+   parseMetar,
++  ConfigWeatherMap,
+   RunwayCondition,
+   TakeoffPerfomanceError,
+   TakeoffAntiIceSetting,
+   LineupAngle,
+   MathUtils,
++  usePersistentSetting,
+ } from '@flybywiresim/fbw-sdk-react';
+ import { toast } from 'react-toastify';
  import { Calculator, CloudArrowDown, Trash } from 'react-bootstrap-icons';
  import { getAirportMagVar, getRunways } from '../Data/Runways';
  import { t } from '../../Localization/translation';
 -import { TooltipWrapper } from '../../UtilComponents/TooltipWrapper';
++import { fetchRawMetarBySource } from '../../Service/WeatherService';
  import { PromptModal, useModals } from '../../UtilComponents/Modals/Modals';
  import { SimpleInput } from '../../UtilComponents/Form/SimpleInput/SimpleInput';
  import { SelectInput } from '../../UtilComponents/Form/SelectInput/SelectInput';
-@@ -59,8 +58,9 @@ export const TakeoffWidget = () => {
+@@ -39,7 +43,6 @@ import {
+   WIND_MAGNITUDE_AND_DIR_REGEX,
+   WIND_MAGNITUDE_ONLY_REGEX,
+ } from '../Data/Utils';
+-import { fetchRawMetarBySource } from '../../Service/WeatherService';
+
+ interface LabelProps {
+   className?: string;
+@@ -57,8 +60,10 @@ export const TakeoffWidget = () => {
    const dispatch = useAppDispatch();
 
    const calculators = useContext(AircraftContext).performanceCalculators;
@@ -25,10 +46,11 @@
 
 -  const [autoFillSource, setAutoFillSource] = useState<'METAR' | 'OFP'>('OFP');
 +  const weatherRequest = useRef(0);
-   const [metarSource] = usePersistentSetting('CONFIG_METAR_SRC');
++  const [metarSource] = usePersistentSetting('CONFIG_METAR_SRC');
 
    const { usingMetric: usingMetricPinProg } = Units;
-@@ -81,6 +81,11 @@ export const TakeoffWidget = () => {
+
+@@ -78,6 +83,11 @@ export const TakeoffWidget = () => {
      windEntry,
      oat,
      qnh,
@@ -40,7 +62,7 @@
      weight,
      takeoffCg,
      config,
-@@ -104,13 +109,12 @@ export const TakeoffWidget = () => {
+@@ -101,13 +111,12 @@ export const TakeoffWidget = () => {
      units: ofpUnits,
    } = useAppSelector((state) => state.simbrief.data);
 
@@ -60,7 +82,7 @@
 
    const isContaminated = (runwayCondition: RunwayCondition): boolean => {
      return runwayCondition !== RunwayCondition.Dry && runwayCondition !== RunwayCondition.Wet;
-@@ -120,45 +124,37 @@ export const TakeoffWidget = () => {
+@@ -117,45 +126,37 @@ export const TakeoffWidget = () => {
      return msg.replace(/\{([a-z_]+)\}/g, (m) => replacements[m.substring(1, m.length - 1)] ?? m[1]);
    };
 
@@ -134,7 +156,7 @@
      const formatWeight = (kg: number | undefined): string => {
        return kg !== undefined ? Math.floor(weightUnit === 'lb' ? Units.kilogramToPound(kg) : kg).toFixed(0) : '-';
      };
-@@ -183,7 +179,12 @@ export const TakeoffWidget = () => {
+@@ -180,7 +181,12 @@ export const TakeoffWidget = () => {
        }
      } else {
        dispatch(setTakeoffValues({ result: undefined }));
@@ -148,7 +170,7 @@
      }
    };
 
-@@ -203,7 +204,7 @@ export const TakeoffWidget = () => {
+@@ -200,7 +206,7 @@ export const TakeoffWidget = () => {
          : windMagnitude *
            Math.sin(Math.abs(Avionics.Utils.diffAngle(runwayBearing, windDirection)) * Avionics.Utils.DEG2RAD);
 
@@ -157,7 +179,7 @@
        const replacements = {
          max_crosswind: calculators.takeoff.getCrosswindLimit(runwayCondition, oat).toFixed(0),
          actual_crosswind: crosswind.toFixed(0),
-@@ -214,11 +215,11 @@ export const TakeoffWidget = () => {
+@@ -211,11 +217,11 @@ export const TakeoffWidget = () => {
            bodyText={subReplacements(t('Performance.Takeoff.CrosswindAboveLimitMessage'), replacements)}
            cancelText="No"
            confirmText="Yes"
@@ -171,20 +193,23 @@
      }
    };
 
-@@ -233,58 +234,80 @@ export const TakeoffWidget = () => {
+@@ -230,41 +236,83 @@ export const TakeoffWidget = () => {
      );
    };
 
++  const configuredSource = Object.entries(ConfigWeatherMap).find(([, value]) => value === metarSource)?.[0] ?? 'Configured';
 +  const getDepartureMetar = async (airport: string, source: string): Promise<MetarParserType | undefined> => {
 +    try {
 +      let rawMetar: string | undefined;
-+      if (source === 'MSFS') {
++      if (source === configuredSource) {
++        rawMetar = await fetchRawMetarBySource(airport);
++      } else if (source === 'MSFS') {
 +        const metar: MsfsMetar = await Coherent.call('GET_METAR_BY_IDENT', airport);
 +        rawMetar = metar?.metarString;
 +      } else if (source === 'OFP') {
 +        rawMetar = ofpDepartingAirport?.trim().toUpperCase() === airport ? ofpDepartingMetar : undefined;
-+      } else if (ConfigWeatherMap[source]) {
-+        const response = await FbwApiMetar.get(airport, ConfigWeatherMap[source]);
++      } else if (source === 'NOAA') {
++        const response = await FbwApiMetar.get(airport, ConfigWeatherMap.NOAA);
 +        rawMetar = response?.metar;
 +      }
 +
@@ -209,7 +234,7 @@
 
 -    let parsedMetar: MetarParserType | undefined = undefined;
 +    const request = ++weatherRequest.current;
-+    for (const source of new Set([metarSource, 'MSFS', 'NOAA', 'OFP'])) {
++    for (const source of new Set([configuredSource, 'MSFS', 'NOAA', 'OFP'])) {
 +      const metar = await getDepartureMetar(airport, source);
 +      if (request !== weatherRequest.current) {
 +        return;
@@ -218,13 +243,12 @@
 +        continue;
 +      }
 
--    // Comes from the sim rather than the FBW API
--    if (metarSource === 'MSFS') {
--      let metar: MsfsMetar;
--      try {
--        metar = await Coherent.call('GET_METAR_BY_IDENT', icao);
--        if (metar.icao !== icao.toUpperCase()) {
--          throw new Error('No METAR available');
+-    try {
+-      const rawMetar = await fetchRawMetarBySource(icao);
+-      parsedMetar = parseMetar(rawMetar);
+-    } catch (err) {
+-      toast.error(err.message);
+-    }
 +      const windReport = metar.raw_parts.slice(2, 5).find((part) => /^(?:\d{3}|VRB)P?\d+(?:G\d+)?(?:KT|MPS|KPH)$/.test(part));
 +      let windDirection: number | undefined;
 +      let windMagnitude: number | undefined;
@@ -236,26 +260,13 @@
 +        const magvar = await getAirportMagVar(airport).catch(() => null);
 +        if (request !== weatherRequest.current) {
 +          return;
-         }
--        parsedMetar = parseMetar(metar.metarString);
--      } catch (err) {
--        toast.error(err.message);
--      }
--    } else {
--      try {
--        const response = await FbwApiMetar.get(icao, ConfigWeatherMap[metarSource]);
--        if (!response.metar) {
--          throw new Error('No METAR available');
++        }
 +        if (magvar !== null && Number.isFinite(magvar)) {
 +          windDirection = MathUtils.normalise360(Math.round(metar.wind.degrees - magvar));
 +          windMagnitude = metar.wind.speed_kts;
 +          windEntry = `${String(windDirection).padStart(3, '0')}/${windMagnitude.toFixed(0).padStart(2, '0')}`;
-         }
--        parsedMetar = parseMetar(response.metar);
--      } catch (err) {
--        toast.error(err.message);
-       }
--    }
++        }
++      }
 
 -    if (parsedMetar === undefined) {
 +      dispatch(setTakeoffValues({
@@ -292,7 +303,7 @@
    };
 
    const clearAirportRunways = () => {
-@@ -293,7 +316,10 @@ export const TakeoffWidget = () => {
+@@ -273,7 +321,10 @@ export const TakeoffWidget = () => {
          availableRunways: [],
          selectedRunwayIndex: -1,
          runwayBearing: undefined,
@@ -303,7 +314,7 @@
          runwaySlope: undefined,
          elevation: undefined,
        }),
-@@ -301,6 +327,7 @@ export const TakeoffWidget = () => {
+@@ -281,6 +332,7 @@ export const TakeoffWidget = () => {
    };
 
    const handleICAOChange = (icao: string) => {
@@ -311,7 +322,7 @@
      dispatch(clearTakeoffValues());
 
      dispatch(setTakeoffValues({ icao }));
-@@ -332,7 +359,10 @@ export const TakeoffWidget = () => {
+@@ -312,7 +364,10 @@ export const TakeoffWidget = () => {
          setTakeoffValues({
            selectedRunwayIndex: runwayIndex,
            runwayBearing: newRunway.magneticBearing,
@@ -322,7 +333,7 @@
            runwaySlope,
            elevation: newRunway.elevation,
          }),
-@@ -342,7 +372,10 @@ export const TakeoffWidget = () => {
+@@ -322,7 +377,10 @@ export const TakeoffWidget = () => {
          setTakeoffValues({
            selectedRunwayIndex: -1,
            runwayBearing: undefined,
@@ -333,7 +344,7 @@
            runwaySlope: undefined,
            elevation: undefined,
          }),
-@@ -361,7 +394,7 @@ export const TakeoffWidget = () => {
+@@ -341,7 +399,7 @@ export const TakeoffWidget = () => {
        weight = Units.poundToKilogram(weight);
      }
 
@@ -342,7 +353,7 @@
    };
 
    const handleRunwayBearingChange = (value: string): void => {
-@@ -456,6 +489,13 @@ export const TakeoffWidget = () => {
+@@ -436,6 +494,13 @@ export const TakeoffWidget = () => {
      dispatch(setTakeoffValues({ runwayLength }));
    };
 
@@ -356,7 +367,7 @@
    const handlePressureChange = (value: string): void => {
      clearResult();
 
-@@ -479,7 +519,7 @@ export const TakeoffWidget = () => {
+@@ -459,7 +524,7 @@ export const TakeoffWidget = () => {
    const handleCoG = (takeoffCg: TakeoffCoGPositions): void => {
      clearResult();
 
@@ -365,7 +376,7 @@
    };
 
    const handleLineupAngle = (lineupAngle: LineupAngle): void => {
-@@ -488,13 +528,12 @@ export const TakeoffWidget = () => {
+@@ -468,13 +533,12 @@ export const TakeoffWidget = () => {
      dispatch(setTakeoffValues({ lineupAngle }));
    };
 
@@ -382,17 +393,17 @@
      dispatch(clearTakeoffValues());
    };
 
-@@ -544,69 +583,68 @@ export const TakeoffWidget = () => {
+@@ -524,69 +588,68 @@ export const TakeoffWidget = () => {
      runwaySlope !== undefined &&
      oat !== undefined &&
      qnh !== undefined &&
 -    runwayLength !== undefined;
+-
+-  const syncValuesWithOfp = async () => {
+-    const parsedMetar: MetarParserType = parseMetar(ofpDepartingMetar);
 +    displayedTora !== undefined && displayedTora > 0 &&
 +    (!supportsDeclaredDistances || Math.min(effectiveToda, effectiveAsda) > lineupAllowance);
 
--  const syncValuesWithOfp = async () => {
--    const parsedMetar: MetarParserType = parseMetar(ofpDepartingMetar);
--
 -    const ofpTow = parseInt(ofpWeights.estTakeOffWeight);
 -    const weightKgs = ofpUnits === 'lbs' ? Math.round(Units.poundToKilogram(ofpTow)) : ofpTow;
 -
@@ -505,7 +516,7 @@
    };
 
    const [temperatureUnit, setTemperatureUnit] = usePersistentProperty(
-@@ -641,453 +679,475 @@ export const TakeoffWidget = () => {
+@@ -621,453 +684,475 @@ export const TakeoffWidget = () => {
      return undefined;
    };
 
@@ -662,10 +673,12 @@
                        min={0}
 -                      max={360}
 -                      padding={3}
--                      decimalPrecision={0}
++                      max={distanceUnit === 'm' ? 6000 : 19685.04}
+                       decimalPrecision={0}
 -                      onChange={handleRunwayBearingChange}
--                      number
--                    />
++                      onChange={handleRunwayLengthChange}
+                       number
+                     />
 -                  </Label>
 -                  <Label text={t('Performance.Takeoff.Tora')}>
 -                    <div className="flex w-60 flex-row">
@@ -704,12 +717,10 @@
 -                      placeholder={t('Performance.Takeoff.RunwayElevationUnit')}
 -                      min={-2000}
 -                      max={20000}
-+                      max={distanceUnit === 'm' ? 6000 : 19685.04}
-                       decimalPrecision={0}
+-                      decimalPrecision={0}
 -                      onChange={handleElevationChange}
-+                      onChange={handleRunwayLengthChange}
-                       number
-                     />
+-                      number
+-                    />
 -                  </Label>
 -                  <Label text={t('Performance.Takeoff.RunwaySlope')}>
 -                    <SimpleInput
@@ -893,13 +904,12 @@
 -                          Units.kilogramToPound,
 -                        )}
 -                        placeholder={weightUnit}
--                        decimalPrecision={0}
--                        onChange={handleWeightChange}
 +                        className="w-48"
 +                        value={getVariableUnitDisplayValue(runwayAsda, distanceUnit, 'ft', Units.metreToFoot)}
 +                        placeholder="Same as TORA"
 +                        min={0}
-+                        decimalPrecision={0}
+                         decimalPrecision={0}
+-                        onChange={handleWeightChange}
                          number
 +                        onChange={(value) => handleDeclaredDistanceChange('runwayAsda', value)}
                        />
