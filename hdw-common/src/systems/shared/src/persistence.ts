@@ -39,6 +39,12 @@ export class NXDataStore {
     EFB_UI_THEME: 'orange',
   };
 
+  /** The names the weather sources were saved with before their values were changed to those of {@link ConfigWeatherMap}. */
+  private static readonly oldWeatherSourceNames: Record<string, ConfigWeatherMap | undefined> = {
+    ...ConfigWeatherMap,
+    BATC: ConfigWeatherMap.BEYONDATC,
+  };
+
   private static readonly aircraftProjectPrefix: string = process.env.AIRCRAFT_PROJECT_PREFIX?.toUpperCase() ?? 'UNK';
 
   private static mListener: ViewListener.ViewListener;
@@ -126,6 +132,15 @@ export class NXDataStore {
 
       NXDataStore.setTypedSettingValue(key, newValue as NXDataStoreSettings[k]);
       parsed = newValue;
+    }
+
+    if (key === 'CONFIG_ATIS_SRC' || key === 'CONFIG_METAR_SRC' || key === 'CONFIG_TAF_SRC') {
+      const source = NXDataStore.oldWeatherSourceNames[String(parsed)];
+
+      if (source !== undefined && source !== parsed) {
+        NXDataStore.setTypedSettingValue(key, source as NXDataStoreSettings[k]);
+        parsed = source;
+      }
     }
 
     if (typeof NXDataStore.settingsDefaultValues[key] === 'boolean') {
