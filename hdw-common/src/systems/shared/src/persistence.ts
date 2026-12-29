@@ -32,8 +32,8 @@ export class NXDataStore {
   private static readonly settingsDefaultValues: { [k in keyof NXDataStoreSettings]: NXDataStoreSettings[k] } = {
     ACARS_PROVIDER: 'NONE',
     CONFIG_METAR_SRC: ConfigWeatherMap.MSFS,
-    CONFIG_ATIS_SRC: ConfigWeatherMap.IVAO,
-    CONFIG_TAF_SRC: ConfigWeatherMap.NOAA,
+    CONFIG_ATIS_SRC: ConfigWeatherMap.FAA,
+    CONFIG_TAF_SRC: ConfigWeatherMap.MSFS,
     CONFIG_AUTO_SIM_ROUTE_LOAD: false,
     CONFIG_USING_METRIC_UNIT: true,
     EFB_UI_THEME: 'orange',
