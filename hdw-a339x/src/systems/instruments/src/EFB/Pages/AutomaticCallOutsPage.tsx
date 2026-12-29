@@ -3,7 +3,7 @@
 
 import React from 'react';
 
-import { usePersistentNumberProperty } from '@flybywiresim/fbw-sdk';
+import { usePersistentNumberProperty } from '@flybywiresim/fbw-sdk-react';
 import { pathify, SettingGroup, SettingItem, SettingsPage, t, Toggle } from '@flybywiresim/flypad';
 import { A330X_DEFAULT_RADIO_AUTO_CALL_OUTS, A330XRadioAutoCallOutFlags } from '../../../../shared/src/AutoCallOuts';
 

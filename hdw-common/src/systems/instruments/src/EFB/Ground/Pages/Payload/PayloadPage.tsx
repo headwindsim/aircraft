@@ -11,7 +11,7 @@ import {
   Units,
   usePersistentProperty,
   useSimVar,
-} from '@flybywiresim/fbw-sdk';
+} from '@flybywiresim/fbw-sdk-react';
 import { useAppSelector, isSimbriefDataLoaded, getMaxPax, getMaxCargo } from '@flybywiresim/flypad';
 import { A339Payload } from './WideBody/A339Payload';
 import { SU95Payload } from './NarrowBody/SU95Payload';

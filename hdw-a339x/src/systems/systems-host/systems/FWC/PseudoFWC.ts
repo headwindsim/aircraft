@@ -43,8 +43,9 @@ import { A32NXAdrBusEvents } from '../../../shared/src/publishers/A32NXAdrBusPub
 import { A32NXDisplayManagementEvents } from '../../../shared/src/publishers/A32NXDisplayManagementPublisher';
 import { A32NXElectricalSystemEvents } from '../../../shared/src/publishers/A32NXElectricalSystemPublisher';
 import { A32NXFcuBusEvents } from '../../../shared/src/publishers/A32NXFcuBusPublisher';
-import { FwsSoundManager } from 'systems-host/systems/FWC/FwsSoundManager';
-import { PseudoFwcSimvars } from 'instruments/src/MsfsAvionicsCommon/providers/PseudoFwcPublisher';
+import { FwsSoundManager } from './FwsSoundManager';
+// FIXME should not import from instruments
+import { PseudoFwcSimvars } from '../../../instruments/src/MsfsAvionicsCommon/providers/PseudoFwcPublisher';
 import { A339XEcpBusEvents } from '@shared/publishers/A339XEcpBusPublisher';
 import { A330X_DEFAULT_RADIO_AUTO_CALL_OUTS } from '@shared/AutoCallOuts';
 import { FwsAutoCallouts } from './FwsAutoCallouts';
