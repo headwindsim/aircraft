@@ -804,8 +804,13 @@ export const A330Services: React.FC = () => {
         </div>
       )}
       {(!!gpuAvail || !!gpuBAvail) && (
-        <div className={serviceIndicationCss} style={{ position: 'absolute', left: 700, whiteSpace: 'nowrap', top: 60 }}>
-          GPU {gpuAvail ? 'A' : ''}{gpuAvail && gpuBAvail ? ' + ' : ''}{gpuBAvail ? 'B' : ''}
+        <div
+          className={serviceIndicationCss}
+          style={{ position: 'absolute', left: 700, whiteSpace: 'nowrap', top: 60 }}
+        >
+          GPU {gpuAvail ? 'A' : ''}
+          {gpuAvail && gpuBAvail ? ' + ' : ''}
+          {gpuBAvail ? 'B' : ''}
         </div>
       )}
     </div>
