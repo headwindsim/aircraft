@@ -51,7 +51,11 @@ export class GsxSyncA339X extends GsxSyncA32NX {
         if (this.canStartRefuel()) {
           if (typeof WebSocket !== 'undefined' && this.couatlStarted.get() && atTarget()) {
             // Give the pilot time to change the target. Recheck before every menu action.
-            const valid = () => this.canStartRefuel() && !!this.couatlStarted.get() && parked() && atTarget() &&
+            const valid = () =>
+              this.canStartRefuel() &&
+              !!this.couatlStarted.get() &&
+              parked() &&
+              atTarget() &&
               SimVar.GetSimVarValue('L:FSDT_GSX_REFUELING_STATE', 'number') === 5;
             this.fuelTimer.schedule(() => {
               if (!this.canStartRefuel()) return;

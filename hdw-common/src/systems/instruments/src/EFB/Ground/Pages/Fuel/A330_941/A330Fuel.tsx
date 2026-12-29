@@ -182,8 +182,11 @@ export const A330Fuel: React.FC<FuelProps> = ({
   const totalCurrentGallon = () => Math.max(LInnCurrent + LOutCurrent + RInnCurrent + ROutCurrent + centerCurrent, 0);
   const totalCurrent = () => convertFuelValue(totalCurrentGallon());
   const tanksAtTarget = [
-    LInnCurrent - LInnTarget, RInnCurrent - RInnTarget, LOutCurrent - LOutTarget,
-    ROutCurrent - ROutTarget, centerCurrent - centerTarget,
+    LInnCurrent - LInnTarget,
+    RInnCurrent - RInnTarget,
+    LOutCurrent - LOutTarget,
+    ROutCurrent - ROutTarget,
+    centerCurrent - centerTarget,
   ].every((delta) => Math.abs(delta) < 0.001);
 
   const formatRefuelStatusLabel = () => {
@@ -194,7 +197,6 @@ export const A330Fuel: React.FC<FuelProps> = ({
           ? `(${t('Ground.Fuel.Refueling')}...)`
           : `(${t('Ground.Fuel.Defueling')}...)`;
       }
-
 
       if (gsxFuelSyncEnabled === 1) {
         if (gsxRefuelActive()) {
@@ -240,7 +242,7 @@ export const A330Fuel: React.FC<FuelProps> = ({
   const convertFuelValue = (curr: number) => round(Math.max(curr, 0) * getFuelMultiplier());
 
   const setDesiredFuel = (fuel: number) => {
-  	let remainingFuel = fuel;
+    let remainingFuel = fuel;
 
     // DSC-28-10-110-00001467.0040001
     // Source FCOM: A330 GENERAL - REFUEL DISTRIBUTION
@@ -252,7 +254,7 @@ export const A330Fuel: React.FC<FuelProps> = ({
     setLInnTarget(firstInnerAllocation);
     setRInnTarget(firstInnerAllocation);
 
-		// Subtract what we allocated to both sides:
+    // Subtract what we allocated to both sides:
     remainingFuel -= firstInnerAllocation * 2;
     if (remainingFuel <= 0) {
       // If we've used all fuel before outer or center, set everything else to 0

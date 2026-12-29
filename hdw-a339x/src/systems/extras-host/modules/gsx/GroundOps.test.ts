@@ -26,7 +26,7 @@ describe('GSX A339X ground services', () => {
   });
 
   it('checks individual tanks even when the total matches', () => {
-    vi.spyOn(SimVar, 'GetSimVarValue').mockImplementation((name) => name.includes('CENTER QUANTITY') ? 1 : 0);
+    vi.spyOn(SimVar, 'GetSimVarValue').mockImplementation((name) => (name.includes('CENTER QUANTITY') ? 1 : 0));
     expect(atTarget()).toBe(false);
   });
 
@@ -34,9 +34,13 @@ describe('GSX A339X ground services', () => {
     vi.useFakeTimers();
     vi.spyOn(NXDataStore, 'getLegacy').mockReturnValue('1');
     const vars = {
-      'L:FSDT_GSX_COUATL_STARTED': 1, 'SIM ON GROUND': 1, 'L:A32NX_PARK_BRAKE_LEVER_POS': 1,
-      'L:FSDT_GSX_BOARDING_STATE': 5, 'L:FSDT_GSX_AIRCRAFT_CARGO_1_TOGGLE': 1,
-      'L:FSDT_GSX_AIRCRAFT_CARGO_2_TOGGLE': 1, 'L:FSDT_GSX_AIRCRAFT_EXIT_4_TOGGLE': 1,
+      'L:FSDT_GSX_COUATL_STARTED': 1,
+      'SIM ON GROUND': 1,
+      'L:A32NX_PARK_BRAKE_LEVER_POS': 1,
+      'L:FSDT_GSX_BOARDING_STATE': 5,
+      'L:FSDT_GSX_AIRCRAFT_CARGO_1_TOGGLE': 1,
+      'L:FSDT_GSX_AIRCRAFT_CARGO_2_TOGGLE': 1,
+      'L:FSDT_GSX_AIRCRAFT_EXIT_4_TOGGLE': 1,
       'INTERACTIVE POINT OPEN:2': 0.4,
     };
     vi.spyOn(SimVar, 'GetSimVarValue').mockImplementation((name) => vars[name] ?? 0);

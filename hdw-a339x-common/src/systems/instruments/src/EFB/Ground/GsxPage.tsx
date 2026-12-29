@@ -19,8 +19,11 @@ export const GsxPage = () => {
   const [pin] = useSimVar('L:FSDT_GSX_BYPASS_PIN', 'bool', 500);
   const [hose] = useSimVar('L:FSDT_GSX_FUELHOSE_CONNECTED', 'number', 500);
   const fuelAtTarget = [
-    useTankAtTarget('LEFT MAIN'), useTankAtTarget('RIGHT MAIN'),
-    useTankAtTarget('LEFT AUX'), useTankAtTarget('RIGHT AUX'), useTankAtTarget('CENTER'),
+    useTankAtTarget('LEFT MAIN'),
+    useTankAtTarget('RIGHT MAIN'),
+    useTankAtTarget('LEFT AUX'),
+    useTankAtTarget('RIGHT AUX'),
+    useTankAtTarget('CENTER'),
   ].every(Boolean);
   const [connected, setConnected] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -79,25 +82,52 @@ export const GsxPage = () => {
   return (
     <div>
       <div className="mb-2 flex items-center justify-between">
-        <span className="font-bold">{gsxTug ? 'GSX departure' : 'GSX Pro'}{pin ? ' · Steering disconnected' : ''}</span>
+        <span className="font-bold">
+          {gsxTug ? 'GSX departure' : 'GSX Pro'}
+          {pin ? ' · Steering disconnected' : ''}
+        </span>
         {fuelAtTarget && (
-          <span className="text-theme-highlight">{hose ? 'Fuel already at target · Complete now if needed' : 'Fuel already at target'}</span>
+          <span className="text-theme-highlight">
+            {hose ? 'Fuel already at target · Complete now if needed' : 'Fuel already at target'}
+          </span>
         )}
         <button className={button} onClick={() => setDoors(doors ? 0 : 1)}>
           Automatic doors · {doors ? 'ON' : 'OFF'}
         </button>
-        <button className={button} onClick={() => { setDigits(''); setEditing(!editing); }}>Port {port}</button>
+        <button
+          className={button}
+          onClick={() => {
+            setDigits('');
+            setEditing(!editing);
+          }}
+        >
+          Port {port}
+        </button>
       </div>
       {editing ? (
         <div className="mt-8">
           <h2>GSX Remote server port · {digits || port}</h2>
           {'1234567890'.split('').map((d) => (
-            <button key={d} className={button} onClick={() => setDigits((digits + d).slice(0, 5))}>{d}</button>
+            <button key={d} className={button} onClick={() => setDigits((digits + d).slice(0, 5))}>
+              {d}
+            </button>
           ))}
-          <button className={button} onClick={() => setDigits('')}>Clear</button>
-          <button className={button} onClick={() => setEditing(false)}>Cancel</button>
-          <button className={button} disabled={+digits < 1024 || +digits > 65535}
-            onClick={() => { setPort(+digits); setEditing(false); }}>Apply</button>
+          <button className={button} onClick={() => setDigits('')}>
+            Clear
+          </button>
+          <button className={button} onClick={() => setEditing(false)}>
+            Cancel
+          </button>
+          <button
+            className={button}
+            disabled={+digits < 1024 || +digits > 65535}
+            onClick={() => {
+              setPort(+digits);
+              setEditing(false);
+            }}
+          >
+            Apply
+          </button>
         </div>
       ) : blocked ? (
         <p>Release the flyPad tug before requesting GSX pushback.</p>
