@@ -170,10 +170,10 @@ console.log(
     (k) => (k === 'react' ? hooks : { useEventBus: () => bus }),
     clock,
   );
-  function draw() {
+  const draw = () => {
     ri = ei = n = 0;
     return all(ui.FastForwardPage());
-  }
+  };
   draw();
   draw()
     .find((x) => 'aria-pressed' in x.p)
@@ -487,7 +487,7 @@ const request = () => {
     );
     level = vars['INDICATED ALTITUDE'] = 30000;
     probe.samples = ff.samples.map((s) => ({ ...s, altitude: level }));
-    function preview(top, override) {
+    const preview = (top, override) => {
       const points = [
         [0, 30000, 'PresentPosition'],
         [730, 30000, 'StepClimb'],
@@ -509,7 +509,7 @@ const request = () => {
         };
       };
       return probe.getTargets().targets;
-    }
+    };
     const light = preview(1565);
     assert.deepEqual(
       light.map((x) => x.ident),
