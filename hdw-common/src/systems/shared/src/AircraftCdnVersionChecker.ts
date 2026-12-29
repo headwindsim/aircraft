@@ -3,7 +3,8 @@
 
 /* eslint-disable no-console */
 /* eslint-disable no-underscore-dangle */
-import { PopUpDialog } from '@flybywiresim/fbw-sdk';
+import { PopupControlEvents, PopupUuid } from '@flybywiresim/fbw-sdk';
+import { EventBus } from '@microsoft/msfs-sdk';
 
 /**
  * Contains the ${aircraft}_build_info.json file's information in a structured way.
@@ -95,9 +96,7 @@ export class AircraftCdnVersionChecker {
    *
    * @returns true if the aircraft version has been checked, false if no check has been commenced.
    */
-  public static async checkVersion(aircraft: string): Promise<boolean> {
-    console.log(`Checking aircraft version for A/C project: ${aircraft}`);
-
+  public static async checkVersion(aircraft: string, bus: EventBus): Promise<boolean> {
     // reset previous check data
     this.versionChecked = false;
     this.setOutdatedVersionFlag(false);
@@ -109,11 +108,8 @@ export class AircraftCdnVersionChecker {
         return false;
       }
 
-      if (this.checkOutdated(buildInfo, await this.getCdnBuild(buildInfo.cdnPath))) {
+      if (this.checkOutdated(buildInfo, await this.getCdnBuild(buildInfo.cdnPath), bus)) {
         this.setOutdatedVersionFlag(true);
-        console.log(`Aircraft ${aircraft} - version outdated`);
-      } else {
-        console.log(`Aircraft ${aircraft} - version ok`);
       }
       this.versionChecked = true;
     } catch (error) {
@@ -254,10 +250,11 @@ export class AircraftCdnVersionChecker {
    *
    * @param buildInfo
    * @param cdnBuild
+   * @param bus
    * @returns true if the build is outdated, false otherwise.
    * @private
    */
-  private static checkOutdated(buildInfo: BuildInfo, cdnBuild: CdnBuild): boolean {
+  private static checkOutdated(buildInfo: BuildInfo, cdnBuild: CdnBuild, bus: EventBus): boolean {
     const folder = buildInfo.cdnPath.split('/').pop() ?? '';
     const edition = this.CDN_EDITIONS[folder] ?? { name: folder, graceDays: 0 };
     const built = new Date(buildInfo.built);
@@ -268,8 +265,7 @@ export class AircraftCdnVersionChecker {
 
     const currentVersion = `${buildInfo.cdnVersion} (${built.toUTCString()})`;
     const newestVersion = `${cdnBuild.version} (${cdnBuild.uploaded.toUTCString()})`;
-    console.log(`New version available: ${currentVersion} ==> ${newestVersion}`);
-    this.showVersionPopup(edition.name, currentVersion, newestVersion);
+    this.showVersionPopup(bus, edition.name, currentVersion, newestVersion);
     return true;
   }
 
@@ -289,27 +285,26 @@ export class AircraftCdnVersionChecker {
   /**
    * Show a version info modal if the aircraft version is outdated
    *
+   * @param bus
    * @param branchName
    * @param currentVersion
    * @param releaseVersion
    * @private
    */
-  private static showVersionPopup(branchName: string, currentVersion: string, releaseVersion: string) {
+  private static showVersionPopup(bus: EventBus, branchName: string, currentVersion: string, releaseVersion: string) {
     // TODO: Make translation work - move translation from EFB to shared
-    const dialog = new PopUpDialog();
-    dialog.showInformation(
-      'New Version Available',
-      `<div style="font-size: 120%; text-align: left;">
-                        You are using the ${branchName} edition with version: <br>
-                        <strong>${currentVersion}</strong><br><br>
+    const publisher = bus.getPublisher<PopupControlEvents>();
 
-                        Latest ${branchName} version is <br>
-                        <strong>${releaseVersion}</strong><br/><br/>
-
-                        Please update your aircraft using the Headwind Simulations Installer.
-                    </div>`,
-      'normal',
-      () => {},
+    publisher.pub(
+      'popup_enqueue_popup',
+      {
+        uuid: PopupUuid.VersionOutdated,
+        title: 'New Version Available',
+        message: `You are using the outdated ${branchName} edition ${currentVersion}, please update to the latest ${releaseVersion} using the Headwind Simulations Installer.`,
+        timeout: 5_000,
+      },
+      true,
+      false,
     );
   }
 
