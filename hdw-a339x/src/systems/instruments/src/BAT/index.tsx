@@ -4,7 +4,7 @@
 import './style.scss';
 import React from 'react';
 import { render } from '@instruments/common/index';
-import { useSimVar } from '@flybywiresim/fbw-sdk';
+import { useSimVar } from '@flybywiresim/fbw-sdk-react';
 import { BatDisplay } from '@flybywiresim/bat';
 
 // Keep all three battery readings refreshed behind the single 235VU meter.

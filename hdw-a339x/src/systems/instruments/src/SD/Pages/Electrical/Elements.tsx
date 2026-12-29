@@ -3,7 +3,7 @@
 // Shared presentation adapted from Jonny23787's Headwind PR #135 (95ab2a71).
 
 import React from 'react';
-import { useSimVar } from '@flybywiresim/fbw-sdk';
+import { useSimVar } from '@flybywiresim/fbw-sdk-react';
 import { SvgGroup } from '../../Common/SvgGroup';
 import './Electrical.scss';
 

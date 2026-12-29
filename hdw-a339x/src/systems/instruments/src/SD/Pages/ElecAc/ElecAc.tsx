@@ -3,7 +3,7 @@
 // Adapted from Headwind PR #135 by Jonny23787. A339X distribution and limits per DSC-24-20.
 
 import React, { useRef, useState } from 'react';
-import { useSimVar, useUpdate } from '@flybywiresim/fbw-sdk';
+import { useSimVar, useUpdate } from '@flybywiresim/fbw-sdk-react';
 import { PageTitle } from '../../Common/PageTitle';
 import { EcamPage } from '../../Common/EcamPage';
 import { SvgGroup } from '../../Common/SvgGroup';
