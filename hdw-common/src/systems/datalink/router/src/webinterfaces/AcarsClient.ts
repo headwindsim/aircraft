@@ -35,8 +35,9 @@ export class AcarsClient {
         throw AcarsClient.generateNotAvailableException(logonConfig.missingMessage);
       }
 
-      if (acarsProvider === 'SAI' && logonConfig.validationUrl) {
-        await AcarsClient.validateSayIntentionsKey(logonConfig.validationUrl(logon));
+      if (logonConfig.validationUrl && !(await AcarsClient.isKeyValid(logonConfig.validationUrl(logon)))) {
+        // Same response as for an invalid Hoppie user ID, so that a wrong key is not mistaken for a connection problem
+        return { response: 'error {invalid logon code}' };
       }
       params.append('logon', logon);
     }
@@ -63,9 +64,6 @@ export class AcarsClient {
         if (!data) {
           throw AcarsClient.generateNotAvailableException('Empty response');
         }
-        if (data.includes('error {invalid logon code}')) {
-          throw AcarsClient.generateNotAvailableException('Invalid Hoppie User ID');
-        }
         return { response: data };
       })
       .catch((err) => {
@@ -73,7 +71,8 @@ export class AcarsClient {
       });
   }
 
-  private static async validateSayIntentionsKey(url: string): Promise<void> {
+  /** Throws if the key could not be checked, for example because the server is not reachable. */
+  private static async isKeyValid(url: string): Promise<boolean> {
     try {
       const response = await fetch(url);
       if (!response.ok) {
@@ -82,9 +81,7 @@ export class AcarsClient {
 
       const result = (await response.json()) as { is_valid: number; flight_id: number };
 
-      if (!result.is_valid) {
-        throw AcarsClient.generateNotAvailableException('Invalid SAI API Key');
-      }
+      return Boolean(result.is_valid);
     } catch (err) {
       throw AcarsClient.generateNotAvailableException(`Validation failed: ${err}`);
     }
