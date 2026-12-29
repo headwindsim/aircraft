@@ -2,7 +2,7 @@ flybywire/*
 
 build*.js
 buildSrc/*
-**-igniter.config.mjs
+igniter.config.mjs
 target/*
 CMakeFiles/*
 cmake*

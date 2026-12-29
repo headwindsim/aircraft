@@ -11,8 +11,8 @@ on:
       - 'hdw-common/**'
       - 'hdw-a333x/**'
       - 'scripts/build-a333x.js'
-      - 'scripts/build-a333x.sh'
-      - 'a333x-igniter.config.mjs'
+      - 'scripts/build.sh'
+      - 'igniter.config.mjs'
       - 'package.json'
       - 'package-lock.json'
 
@@ -48,12 +48,9 @@ jobs:
       - name: Setup Package
         run: |
           ./scripts/dev-env/run.sh ./scripts/setup.sh --clean
-      - name: Copy Sources
-        run: |
-          ./scripts/dev-env/run.sh ./scripts/copy_a333x.sh
       - name: Build A333X Package
         run: |
-          ./scripts/dev-env/run.sh ./scripts/build_a333x.sh --no-tty -j 4
+          ./scripts/dev-env/run.sh ./scripts/build.sh -r "a333x" --no-tty -j 4
           docker system prune -af
       - name: Generate install.json
         run: |
