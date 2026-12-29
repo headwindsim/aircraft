@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0
 
 import React, { useEffect, useRef, useState } from 'react';
-import { usePersistentNumberProperty, useSimVar } from '@flybywiresim/fbw-sdk';
+import { usePersistentNumberProperty, useSimVar } from '@flybywiresim/fbw-sdk-react';
 
 function useTankAtTarget(tank: string) {
   const [quantity] = useSimVar('FUEL TANK ' + tank + ' QUANTITY', 'gallons', 500);

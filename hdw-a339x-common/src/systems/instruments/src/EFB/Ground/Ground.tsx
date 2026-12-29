@@ -10,7 +10,7 @@ import { PayloadPage } from './Pages/Payload/PayloadPage';
 import { Fuel } from './Pages/Fuel/Fuel';
 
 import { GsxPage } from './GsxPage';
-import { useSimVar } from '@flybywiresim/fbw-sdk';
+import { useSimVar } from '@flybywiresim/fbw-sdk-react';
 
 const Pushback = () => {
   const [departure] = useSimVar('L:FSDT_GSX_DEPARTURE_STATE', 'number', 250);
