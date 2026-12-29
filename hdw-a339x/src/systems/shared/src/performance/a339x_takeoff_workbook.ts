@@ -20,16 +20,82 @@ export class A330941WorkbookTakeoff extends A330941TakeoffPerformanceCalculator 
   }
 
   public override calculateTakeoffPerformance(...args: FixedArguments): TakeoffPerformanceResult {
-    const [tow, forwardCg, conf, tora, slope, lineupAngle, wind, elevation, qnh, oat, antiIce, packs, forceToga, runwayCondition, cg] = args;
-    return this.calculateWithOptions({ tow, forwardCg, conf, tora, slope, lineupAngle, wind, elevation, qnh, oat, antiIce, packs, forceToga, runwayCondition, cg });
+    const [
+      tow,
+      forwardCg,
+      conf,
+      tora,
+      slope,
+      lineupAngle,
+      wind,
+      elevation,
+      qnh,
+      oat,
+      antiIce,
+      packs,
+      forceToga,
+      runwayCondition,
+      cg,
+    ] = args;
+    return this.calculateWithOptions({
+      tow,
+      forwardCg,
+      conf,
+      tora,
+      slope,
+      lineupAngle,
+      wind,
+      elevation,
+      qnh,
+      oat,
+      antiIce,
+      packs,
+      forceToga,
+      runwayCondition,
+      cg,
+    });
   }
 
   public override calculateTakeoffPerformanceOptConf(...args: OptimumArguments): TakeoffPerformanceResult {
-    const [tow, forwardCg, tora, slope, lineupAngle, wind, elevation, qnh, oat, antiIce, packs, forceToga, runwayCondition, cg] = args;
-    return this.calculateWithOptions({ tow, forwardCg, conf: 0, tora, slope, lineupAngle, wind, elevation, qnh, oat, antiIce, packs, forceToga, runwayCondition, cg });
+    const [
+      tow,
+      forwardCg,
+      tora,
+      slope,
+      lineupAngle,
+      wind,
+      elevation,
+      qnh,
+      oat,
+      antiIce,
+      packs,
+      forceToga,
+      runwayCondition,
+      cg,
+    ] = args;
+    return this.calculateWithOptions({
+      tow,
+      forwardCg,
+      conf: 0,
+      tora,
+      slope,
+      lineupAngle,
+      wind,
+      elevation,
+      qnh,
+      oat,
+      antiIce,
+      packs,
+      forceToga,
+      runwayCondition,
+      cg,
+    });
   }
 
-  public calculateWithOptions(inputs: TakeoffPerformanceInputs, options: TakeoffPerformanceOptions = {}): TakeoffPerformanceResult {
+  public calculateWithOptions(
+    inputs: TakeoffPerformanceInputs,
+    options: TakeoffPerformanceOptions = {},
+  ): TakeoffPerformanceResult {
     const evaluation = calculateA339Takeoff({
       weight: inputs.tow,
       cg: inputs.cg ?? (inputs.forwardCg ? 25 : 27),
@@ -54,7 +120,10 @@ export class A330941WorkbookTakeoff extends A330941TakeoffPerformanceCalculator 
       invalid: TakeoffPerfomanceError.InvalidData,
       coverage: TakeoffPerfomanceError.OutsideChartRange,
       altitude: TakeoffPerfomanceError.MaximumPressureAlt,
-      wind: inputs.wind < -this.maxTailwind ? TakeoffPerfomanceError.MaximumTailwind : TakeoffPerfomanceError.OutsideWindSettings,
+      wind:
+        inputs.wind < -this.maxTailwind
+          ? TakeoffPerfomanceError.MaximumTailwind
+          : TakeoffPerfomanceError.OutsideWindSettings,
       weight: TakeoffPerfomanceError.TooHeavy,
       distance: TakeoffPerfomanceError.InsufficientRunway,
       ok: TakeoffPerfomanceError.None,

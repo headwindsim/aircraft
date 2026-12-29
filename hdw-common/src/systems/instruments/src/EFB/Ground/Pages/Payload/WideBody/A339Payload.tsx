@@ -620,9 +620,8 @@ export const A339Payload: React.FC<PayloadProps> = ({
   );
 
   const { fuels: fuel, units } = useAppSelector((state) => state.simbrief.data);
-  const plannedFuel = simbriefDataLoaded && fuel
-    ? plannedFuelKg(fuel.planTakeOff, fuel.planRamp, fuel.taxi, units)
-    : undefined;
+  const plannedFuel =
+    simbriefDataLoaded && fuel ? plannedFuelKg(fuel.planTakeOff, fuel.planRamp, fuel.taxi, units) : undefined;
   const plannedLimit = plannedFuel === undefined ? undefined : maxZfwForFuel(plannedFuel);
   const targetReady = zfwDesired >= airframeInfo.designLimits.weights.minZfw;
   const excess = zfwDesired > (plannedLimit ?? WV920.zfw);
@@ -650,11 +649,16 @@ export const A339Payload: React.FC<PayloadProps> = ({
             />
           </div>
           {airframeInfo.weightVariant === 'WV920' && targetReady && (
-            <div className={`absolute top-full w-full text-center text-sm ${excess || aboveRamp ? 'text-utility-red' : ''}`}>
-              WV920 · Target ZFW {displayKg(zfwDesired)} · {plannedLimit === undefined
+            <div
+              className={`absolute top-full w-full text-center text-sm ${excess || aboveRamp ? 'text-utility-red' : ''}`}
+            >
+              WV920 · Target ZFW {displayKg(zfwDesired)} ·{' '}
+              {plannedLimit === undefined
                 ? 'OFP takeoff fuel unknown'
                 : 'Max ZFW at OFP takeoff fuel ' + displayKg(plannedLimit)}
-              {excess ? ' · ZFW EXCEEDED' : ' · Structural fuel limit at T/O ' + displayKg(maxTowForZfw(zfwDesired) - zfwDesired)}
+              {excess
+                ? ' · ZFW EXCEEDED'
+                : ' · Structural fuel limit at T/O ' + displayKg(maxTowForZfw(zfwDesired) - zfwDesired)}
               {aboveRamp && ' · RAMP EXCEEDED WITH ONBOARD FUEL'}
             </div>
           )}

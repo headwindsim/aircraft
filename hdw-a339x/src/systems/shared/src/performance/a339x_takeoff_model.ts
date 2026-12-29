@@ -57,16 +57,96 @@ interface Surface {
 const surfaces: Record<string, Surface> = {
   Dry: { wet: 0, goFactor: 1, stopFactor: 1, massFactor: 1, v1Reduction: 0, flexAllowed: true, crosswind: 38 },
   Wet: { wet: 1, goFactor: 1, stopFactor: 1, massFactor: 1, v1Reduction: 0, flexAllowed: true, crosswind: 32 },
-  Contaminated6mmWater: { wet: 1, goFactor: 1.10, stopFactor: 1.25, massFactor: 0.94, v1Reduction: 3, flexAllowed: false, crosswind: 22 },
-  Contaminated13mmWater: { wet: 1, goFactor: 1.21, stopFactor: 1.44, massFactor: 0.88, v1Reduction: 5, flexAllowed: false, crosswind: 18 },
-  Contaminated6mmSlush: { wet: 1, goFactor: 1.13, stopFactor: 1.30, massFactor: 0.92, v1Reduction: 4, flexAllowed: false, crosswind: 20 },
-  Contaminated13mmSlush: { wet: 1, goFactor: 1.27, stopFactor: 1.52, massFactor: 0.85, v1Reduction: 6, flexAllowed: false, crosswind: 16 },
-  ContaminatedCompactedSnow: { wet: 1, goFactor: 1.04, stopFactor: 1.31, massFactor: 0.94, v1Reduction: 3, flexAllowed: false, crosswind: 22 },
-  Contaminated5mmWetSnow: { wet: 1, goFactor: 1.08, stopFactor: 1.24, massFactor: 0.95, v1Reduction: 3, flexAllowed: false, crosswind: 21 },
-  Contaminated15mmWetSnow: { wet: 1, goFactor: 1.17, stopFactor: 1.39, massFactor: 0.89, v1Reduction: 5, flexAllowed: false, crosswind: 19 },
-  Contaminated30mmWetSnow: { wet: 1, goFactor: 1.26, stopFactor: 1.53, massFactor: 0.84, v1Reduction: 7, flexAllowed: false, crosswind: 17 },
-  Contaminated10mmDrySnow: { wet: 1, goFactor: 1.07, stopFactor: 1.22, massFactor: 0.95, v1Reduction: 3, flexAllowed: false, crosswind: 22 },
-  Contaminated100mmDrySnow: { wet: 1, goFactor: 1.30, stopFactor: 1.55, massFactor: 0.83, v1Reduction: 7, flexAllowed: false, crosswind: 16 },
+  Contaminated6mmWater: {
+    wet: 1,
+    goFactor: 1.1,
+    stopFactor: 1.25,
+    massFactor: 0.94,
+    v1Reduction: 3,
+    flexAllowed: false,
+    crosswind: 22,
+  },
+  Contaminated13mmWater: {
+    wet: 1,
+    goFactor: 1.21,
+    stopFactor: 1.44,
+    massFactor: 0.88,
+    v1Reduction: 5,
+    flexAllowed: false,
+    crosswind: 18,
+  },
+  Contaminated6mmSlush: {
+    wet: 1,
+    goFactor: 1.13,
+    stopFactor: 1.3,
+    massFactor: 0.92,
+    v1Reduction: 4,
+    flexAllowed: false,
+    crosswind: 20,
+  },
+  Contaminated13mmSlush: {
+    wet: 1,
+    goFactor: 1.27,
+    stopFactor: 1.52,
+    massFactor: 0.85,
+    v1Reduction: 6,
+    flexAllowed: false,
+    crosswind: 16,
+  },
+  ContaminatedCompactedSnow: {
+    wet: 1,
+    goFactor: 1.04,
+    stopFactor: 1.31,
+    massFactor: 0.94,
+    v1Reduction: 3,
+    flexAllowed: false,
+    crosswind: 22,
+  },
+  Contaminated5mmWetSnow: {
+    wet: 1,
+    goFactor: 1.08,
+    stopFactor: 1.24,
+    massFactor: 0.95,
+    v1Reduction: 3,
+    flexAllowed: false,
+    crosswind: 21,
+  },
+  Contaminated15mmWetSnow: {
+    wet: 1,
+    goFactor: 1.17,
+    stopFactor: 1.39,
+    massFactor: 0.89,
+    v1Reduction: 5,
+    flexAllowed: false,
+    crosswind: 19,
+  },
+  Contaminated30mmWetSnow: {
+    wet: 1,
+    goFactor: 1.26,
+    stopFactor: 1.53,
+    massFactor: 0.84,
+    v1Reduction: 7,
+    flexAllowed: false,
+    crosswind: 17,
+  },
+  Contaminated10mmDrySnow: {
+    wet: 1,
+    goFactor: 1.07,
+    stopFactor: 1.22,
+    massFactor: 0.95,
+    v1Reduction: 3,
+    flexAllowed: false,
+    crosswind: 22,
+  },
+  Contaminated100mmDrySnow: {
+    wet: 1,
+    goFactor: 1.3,
+    stopFactor: 1.55,
+    massFactor: 0.83,
+    v1Reduction: 7,
+    flexAllowed: false,
+    crosswind: 16,
+  },
 };
 
 interface Candidate {
@@ -131,12 +211,27 @@ const improvedDomain = speedDomain(improvedClimbSpeeds);
 function speedResiduals(fit: SpeedFit, inputs: number[]): Speeds {
   const domain = fit === normalSpeeds ? normalDomain : improvedDomain;
   // Keep the categorical flags, including full thrust, even in sparse subsets.
-  const x = inputs.map((value, i) => i >= 5 ? value : Math.max(domain[i].min, Math.min(domain[i].max, value)));
+  const x = inputs.map((value, i) => (i >= 5 ? value : Math.max(domain[i].min, Math.min(domain[i].max, value))));
   const [mass, altitude, temperature, distance, wind, flap2, flap3, wet] = x;
-  const reserve = Math.max(0, 0.28 + 0.9 * distance - 0.60 * mass + 0.24 * wind - 0.16 * wet - 0.20 * altitude - 0.12 * temperature);
+  const reserve = Math.max(
+    0,
+    0.28 + 0.9 * distance - 0.6 * mass + 0.24 * wind - 0.16 * wet - 0.2 * altitude - 0.12 * temperature,
+  );
   const trend = [
-    1, ...x, reserve, flap3 * reserve, flap2 * reserve, wet * reserve, altitude * reserve,
-    flap3 * wet, flap2 * wet, altitude * flap2, altitude * flap3, wet * wind, wet * Math.max(0, -wind), altitude * temperature,
+    1,
+    ...x,
+    reserve,
+    flap3 * reserve,
+    flap2 * reserve,
+    wet * reserve,
+    altitude * reserve,
+    flap3 * wet,
+    flap2 * wet,
+    altitude * flap2,
+    altitude * flap3,
+    wet * wind,
+    wet * Math.max(0, -wind),
+    altitude * temperature,
   ];
   const predicted: Speeds = [0, 0, 0];
   for (const [i, term] of trend.entries()) {
@@ -164,13 +259,20 @@ function fieldReference(c: Conditions, terms: Features, rotation: number) {
   const { chart, pa, isa, input, sqrtDensity, windCredit, pressureCorrection } = c;
   const refPa = chart.altitude / 1000;
   const refTemp = 15 - 1.9812 * refPa + chart.deviation;
-  const refDensity = (1 - 0.00687535 * refPa) ** 5.25588 * 288.15 / (refTemp + 273.15);
+  const refDensity = ((1 - 0.00687535 * refPa) ** 5.25588 * 288.15) / (refTemp + 273.15);
   const go = equations.go;
   // CONF 2 is the simulator reference configuration. Airbus gives no flap split.
-  const delta = go.pa * (pa - refPa) + go.disa * (input.temperature - isa - chart.deviation) / 20 +
-    go.flap2 * (terms.flap2 - 1) + go.flap3 * terms.flap3 + go.head * terms.head +
-    go.slope * terms.slope + go.off * terms.off + go.ai * terms.ai + weather.pressureGoLog * pressureCorrection;
-  const factor = Math.exp(delta) * refDensity * (1 / sqrtDensity - windCredit / rotation) ** 2 / feetToMetres;
+  const delta =
+    go.pa * (pa - refPa) +
+    (go.disa * (input.temperature - isa - chart.deviation)) / 20 +
+    go.flap2 * (terms.flap2 - 1) +
+    go.flap3 * terms.flap3 +
+    go.head * terms.head +
+    go.slope * terms.slope +
+    go.off * terms.off +
+    go.ai * terms.ai +
+    weather.pressureGoLog * pressureCorrection;
+  const factor = (Math.exp(delta) * refDensity * (1 / sqrtDensity - windCredit / rotation) ** 2) / feetToMetres;
   const feet = (kg: number) => chart.metres(kg) * factor * Math.min(1, kg / chart.minWeight) ** (1 + go.logMass);
   const available = Math.min(c.available.toda, c.available.tora / groundRollFraction);
   // Invert the same distance curve used for the candidate, including its endpoint cap.
@@ -185,7 +287,19 @@ function fieldReference(c: Conditions, terms: Features, rotation: number) {
 }
 
 function makeCandidate(c: Conditions, flap: Flap, climbOption: number): Candidate {
-  const { input, surface, available, shortest, pa, isa, flatRated, flatAllowance, sqrtDensity, windCredit, pressureCorrection } = c;
+  const {
+    input,
+    surface,
+    available,
+    shortest,
+    pa,
+    isa,
+    flatRated,
+    flatAllowance,
+    sqrtDensity,
+    windCredit,
+    pressureCorrection,
+  } = c;
   const { weight, cg, temperature, headwind } = input;
   const flap2 = Number(flap === 2);
   const flap3 = Number(flap === 3);
@@ -214,7 +328,10 @@ function makeCandidate(c: Conditions, flap: Flap, climbOption: number): Candidat
     ai: input.antiIce,
     ic: 0,
     flex: 0,
-    logField: Math.log(Math.max(1, Math.min(available.toda, available.tora / groundRollFraction, available.asda / (1 + 0.045 * wet))) / 11000),
+    logField: Math.log(
+      Math.max(1, Math.min(available.toda, available.tora / groundRollFraction, available.asda / (1 + 0.045 * wet))) /
+        11000,
+    ),
   };
   const minima = takeoffMinima(weight, flap, input.elevation, input.qnh);
   const minV1 = minima.v1;
@@ -222,24 +339,46 @@ function makeCandidate(c: Conditions, flap: Flap, climbOption: number): Candidat
   const vrFloor = Math.max(minV1 + 2, 130 + 2 * flap3 - 0.55 * Math.max(0, pa));
   const nominalVr = sum(equations.vr, terms);
   const baseVr = Math.max(vrFloor, nominalVr + cgAdjustment);
-  const baseV2 = Math.max(baseVr + 3, 139 - 0.60 * Math.max(0, pa), sum(equations.v2, terms) + 0.5 * cgAdjustment);
+  const baseV2 = Math.max(baseVr + 3, 139 - 0.6 * Math.max(0, pa), sum(equations.v2, terms) + 0.5 * cgAdjustment);
   const baseGap = Math.max(0, sum(equations.gap, terms) + surface.v1Reduction);
   const prior: Speeds = [baseVr - baseGap, baseVr, baseV2];
-  const speedInputs = [mass10 / 10, pa / 2.5, (temperature - 20) / 15, (shortest - 11000) / 2000, head, flap2, flap3, wet, Number(input.flexAllowed)];
+  const speedInputs = [
+    mass10 / 10,
+    pa / 2.5,
+    (temperature - 20) / 15,
+    (shortest - 11000) / 2000,
+    head,
+    flap2,
+    flap3,
+    wet,
+    Number(input.flexAllowed),
+  ];
   const normal = surface.flexAllowed ? speedResiduals(normalSpeeds, speedInputs) : [0, 0, 0];
   // Rounded speed differences from the December revised A339X dry comparisons.
   // Keep the workbook's configuration, weather and CG response. No fixed V2.
   const rotationCorrection = 4;
   const referenceInputs = [...speedInputs.slice(0, 7), 0, 0];
-  const referenceVr = Math.max(minima.vr, Math.round(Math.max(vrFloor, nominalVr) +
-    speedResiduals(normalSpeeds, referenceInputs)[1] + rotationCorrection));
+  const referenceVr = Math.max(
+    minima.vr,
+    Math.round(Math.max(vrFloor, nominalVr) + speedResiduals(normalSpeeds, referenceInputs)[1] + rotationCorrection),
+  );
   const field = fieldReference(c, terms, referenceVr);
-  const highWet = Number(input.surface === 'Wet') * flap3 *
+  const highWet =
+    Number(input.surface === 'Wet') *
+    flap3 *
     ramp((pa - regional.dAltitude) / Math.max(0.1, regional.qAltitude - regional.dAltitude - regional.dAltitudeSpan));
-  const uphillDry = Number(input.surface === 'Dry') * flap2 * Math.max(0, Math.min(
-    1, (input.slope - regional.lControlSlope) / (regional.lRunwaySlope - regional.lControlSlope),
-    pa / (0.8 * regional.lAltitude), (regional.dAltitude - pa) / (regional.dAltitude - 1.25 * regional.lAltitude),
-  ));
+  const uphillDry =
+    Number(input.surface === 'Dry') *
+    flap2 *
+    Math.max(
+      0,
+      Math.min(
+        1,
+        (input.slope - regional.lControlSlope) / (regional.lRunwaySlope - regional.lControlSlope),
+        pa / (0.8 * regional.lAltitude),
+        (regional.dAltitude - pa) / (regional.dAltitude - 1.25 * regional.lAltitude),
+      ),
+    );
   const climbFraction = surface.flexAllowed ? climbOption * (input.flexAllowed ? 1 : 1 - highWet) : 0;
   const improved = climbFraction > 0 ? speedResiduals(improvedClimbSpeeds, speedInputs) : normal;
   // The light paired run gained 11/14/13 kt with Improved Climb. Blend toward
@@ -273,28 +412,48 @@ function makeCandidate(c: Conditions, flap: Flap, climbOption: number): Candidat
     ? regional.lImprovedV1 + regional.lImprovedV1Mass * uphillMass + regional.lImprovedV1Wind * (head - 1)
     : Math.min(regional.lNormalV1, regional.lNormalV1Base + regional.lNormalV1Mass * uphillMass);
   const wetToga = input.surface === 'Wet' && !input.flexAllowed && climbOption === 0;
-  const wetStop = wetToga ? Math.max(0, 1 - Math.max(0, input.elevation) / weather.referenceElevation) *
-    (weather.wetStopLog + weather.wetTailLogPerTen * tail) : 0;
-  const dryStop = uphillDry * Math.max(0, regional.lStopOffset + regional.lStopMass * uphillMass + regional.lStopImproved * terms.ic);
+  const wetStop = wetToga
+    ? Math.max(0, 1 - Math.max(0, input.elevation) / weather.referenceElevation) *
+      (weather.wetStopLog + weather.wetTailLogPerTen * tail)
+    : 0;
+  const dryStop =
+    uphillDry * Math.max(0, regional.lStopOffset + regional.lStopMass * uphillMass + regional.lStopImproved * terms.ic);
   const goSlope = equations.go.flex + highWet * (1 - terms.ic) * regional.qGoFlexSlope;
   const stopSlope = equations.stop.flex + highWet * (1 - terms.ic) * regional.qStopFlexSlope;
-  const goLog = equations.go.ic * terms.ic + uphillDry * regional.lGoOffset +
+  const goLog =
+    equations.go.ic * terms.ic +
+    uphillDry * regional.lGoOffset +
     highWet * (climbUsed ? regional.qGoImproved : regional.qGoNormal);
-  const stopLog = sum(equations.stop, terms) + weather.pressureStopLog * pressureCorrection + wetStop + dryStop +
+  const stopLog =
+    sum(equations.stop, terms) +
+    weather.pressureStopLog * pressureCorrection +
+    wetStop +
+    dryStop +
     highWet * (climbUsed ? regional.qStopImproved : regional.qStopNormal);
 
   const stopScale = (flex: number): number => Math.exp(stopLog + stopSlope * flex) * surface.stopFactor;
   const windAdjustedGroundspeed = (speedKt: number): number => Math.max(35, speedKt / sqrtDensity - windCredit);
-  const stopCapacity = (flex: number, reserve = 0): number => Math.max(
-    minV1, Math.floor((145 * Math.sqrt(Math.max(0, (available.asda - reserve) / stopScale(flex))) + windCredit) * sqrtDensity),
-  );
-  const target = (1 - uphillDry) * speed[0] + highWet * (1 - terms.ic) * regional.qNormalVr + uphillDry * (uphillDecision + correction[0]);
+  const stopCapacity = (flex: number, reserve = 0): number =>
+    Math.max(
+      minV1,
+      Math.floor(
+        (145 * Math.sqrt(Math.max(0, (available.asda - reserve) / stopScale(flex))) + windCredit) * sqrtDensity,
+      ),
+    );
+  const target =
+    (1 - uphillDry) * speed[0] +
+    highWet * (1 - terms.ic) * regional.qNormalVr +
+    uphillDry * (uphillDecision + correction[0]);
   const normalTarget = wetToga ? Math.max(target, stopCapacity(0, weather.wetDecisionReserveFt)) : target;
   const v1Target = Math.round(Math.max(minV1, Math.min(vr, normalTarget)));
   const atThrust = (flex: number) => {
     const v1 = Math.min(v1Target, stopCapacity(flex));
     const rotationFactor = (windAdjustedGroundspeed(vr) / windAdjustedGroundspeed(referenceVr)) ** 2;
-    const takeoff = field.length * Math.exp(goLog + goSlope * flex) * rotationFactor * surface.goFactor *
+    const takeoff =
+      field.length *
+      Math.exp(goLog + goSlope * flex) *
+      rotationFactor *
+      surface.goFactor *
       (1 + 0.004 * Math.max(0, v1Target - v1));
     const stop = stopScale(flex) * (windAdjustedGroundspeed(v1) / 145) ** 2;
     return { v1, takeoff, stop };
@@ -303,36 +462,58 @@ function makeCandidate(c: Conditions, flap: Flap, climbOption: number): Candidat
 
   const climb = Math.max(0, 1000 * sum(equations.climb, terms) + climbBoost * base.icClimbKgPerKt);
   const rejectGroundspeed = Math.max(35, toga.v1 / sqrtDensity - headwind);
-  const energy = Math.max(1, 0.5 * weight * (rejectGroundspeed * 0.514444) ** 2 / 1000000);
+  const energy = Math.max(1, (0.5 * weight * (rejectGroundspeed * 0.514444) ** 2) / 1000000);
   const brake = weight * Math.sqrt(base.energyMJ / energy);
   const tire = weight * (base.tireKt / Math.max(35, vr / sqrtDensity - headwind)) ** 2;
   const mainLimit = Math.min(base.maxWeight, field.limit, climb, brake, tire);
 
-  const wetAltitudeWeight = Math.max(0, 1 - Math.max(0, Math.abs(pa - regional.dAltitude) - regional.dAltitudeSpan) /
-    (regional.qAltitude - regional.dAltitude));
+  const wetAltitudeWeight = Math.max(
+    0,
+    1 -
+      Math.max(0, Math.abs(pa - regional.dAltitude) - regional.dAltitudeSpan) /
+        (regional.qAltitude - regional.dAltitude),
+  );
   const wetRunwayWeight = ramp((regional.dLongRunway - shortest) / (regional.dLongRunway - regional.dUpperFitLength));
   const shortWet = Number(input.surface === 'Wet') * flap2 * wetAltitudeWeight * wetRunwayWeight;
   const shortWetTemp = temperature - regional.dOat + 1.9812 * (pa - regional.dAltitude);
-  const wetField = (climbOption > 0 ? regional.dFieldImproved : regional.dFieldNormal) +
-    regional.dFieldLength * (shortest - regional.dRefLength) / 1000 +
-    regional.dFieldWind * (headwind - regional.dHead) / 10 + regional.dFieldTemp * shortWetTemp;
+  const wetField =
+    (climbOption > 0 ? regional.dFieldImproved : regional.dFieldNormal) +
+    (regional.dFieldLength * (shortest - regional.dRefLength)) / 1000 +
+    (regional.dFieldWind * (headwind - regional.dHead)) / 10 +
+    regional.dFieldTemp * shortWetTemp;
   const wetClimb = climbOption > 0 ? base.maxWeight : regional.dClimbAnchor + regional.dClimbSlope * shortWetTemp;
   const limit = Math.floor(Math.max(0, mainLimit - shortWet * Math.max(0, mainLimit - Math.min(wetField, wetClimb))));
 
   // Observed dry FLEX residual falls about 1.5 degrees per 10 t. Bound it to the sampled range.
   const flexCorrection = input.surface === 'Dry' ? Math.max(-4, Math.min(1, (214000 - weight) * 0.00015)) : 0;
-  const generalFlex = sum(equations.flex, terms) + flexCorrection - wet + highWet * (climbUsed ? regional.qImprovedTemp : regional.qNormalTemp);
-  const dryFlex = regional.lFlexBase + regional.lFlexMass * uphillMass + terms.ic *
-    (regional.lFlexClimb + regional.lFlexHead * Math.max(0, head));
-  const flexCeiling = Math.min(base.observedFlexCap, isa + base.maxFlex, generalFlex - uphillDry * Math.max(0, generalFlex - dryFlex));
-  const climbTempRate = Math.max(750, -1000 * equations.climb.disa / 20 - (terms.warm > 0 ? 1000 * equations.climb.warm / 10 : 0));
-  const flexDelta = Math.max(0, Math.min(
-    flexCeiling - temperature,
-    flexFromDistance(available.toda, toga.takeoff, goSlope, flatAllowance),
-    flexFromDistance(available.tora, toga.takeoff * groundRollFraction, goSlope, flatAllowance),
-    // ASDA is enforced by the V1 capacity and by the final runway checks at each candidate thrust.
-    (climb - weight) / climbTempRate,
-  ));
+  const generalFlex =
+    sum(equations.flex, terms) +
+    flexCorrection -
+    wet +
+    highWet * (climbUsed ? regional.qImprovedTemp : regional.qNormalTemp);
+  const dryFlex =
+    regional.lFlexBase +
+    regional.lFlexMass * uphillMass +
+    terms.ic * (regional.lFlexClimb + regional.lFlexHead * Math.max(0, head));
+  const flexCeiling = Math.min(
+    base.observedFlexCap,
+    isa + base.maxFlex,
+    generalFlex - uphillDry * Math.max(0, generalFlex - dryFlex),
+  );
+  const climbTempRate = Math.max(
+    750,
+    (-1000 * equations.climb.disa) / 20 - (terms.warm > 0 ? (1000 * equations.climb.warm) / 10 : 0),
+  );
+  const flexDelta = Math.max(
+    0,
+    Math.min(
+      flexCeiling - temperature,
+      flexFromDistance(available.toda, toga.takeoff, goSlope, flatAllowance),
+      flexFromDistance(available.tora, toga.takeoff * groundRollFraction, goSlope, flatAllowance),
+      // ASDA is enforced by the V1 capacity and by the final runway checks at each candidate thrust.
+      (climb - weight) / climbTempRate,
+    ),
+  );
   const fitsRunway = (takeoff: number, stop: number): boolean =>
     takeoff <= available.toda + 1e-6 && takeoff * groundRollFraction <= available.tora + 1e-6 && stop <= available.asda;
   let flex = 0;
@@ -341,8 +522,10 @@ function makeCandidate(c: Conditions, flap: Flap, climbOption: number): Candidat
     const proposed = Math.floor(temperature + flexDelta + 1e-9);
     const minimum = Math.round(base.minFlex + highWet * (regional.qMinFlex - base.minFlex));
     for (let t = proposed; t >= minimum && t - temperature >= 2; t--) {
-      const active = (base.subFlatFlexFraction * Math.max(0, t - temperature) +
-        (1 - base.subFlatFlexFraction) * Math.max(0, t - Math.max(temperature, flatRated))) / 20;
+      const active =
+        (base.subFlatFlexFraction * Math.max(0, t - temperature) +
+          (1 - base.subFlatFlexFraction) * Math.max(0, t - Math.max(temperature, flatRated))) /
+        20;
       const option = atThrust(active);
       if (fitsRunway(option.takeoff, option.stop)) {
         selected = option;
@@ -353,7 +536,17 @@ function makeCandidate(c: Conditions, flap: Flap, climbOption: number): Candidat
   }
 
   const status = weight > limit ? 'weight' : fitsRunway(selected.takeoff, selected.stop) ? 'ok' : 'distance';
-  return { status, flap, packsOn: !terms.off, speeds: [selected.v1, vr, v2], flex, takeoff: selected.takeoff, stop: selected.stop, limit, climbOption };
+  return {
+    status,
+    flap,
+    packsOn: !terms.off,
+    speeds: [selected.v1, vr, v2],
+    flex,
+    takeoff: selected.takeoff,
+    stop: selected.stop,
+    limit,
+    climbOption,
+  };
 }
 
 function preferCandidate(next: Candidate, current: Candidate): boolean {
@@ -373,7 +566,11 @@ export function calculateA339Takeoff(input: A339TakeoffInput): A339TakeoffEstima
     toda: a339AdjustedDistance(input.toda, input.lineup),
     asda: a339AdjustedDistance(input.asda, input.lineup),
   };
-  const available = { tora: availableMetres.tora / feetToMetres, toda: availableMetres.toda / feetToMetres, asda: availableMetres.asda / feetToMetres };
+  const available = {
+    tora: availableMetres.tora / feetToMetres,
+    toda: availableMetres.toda / feetToMetres,
+    asda: availableMetres.asda / feetToMetres,
+  };
   const shortest = Math.min(available.tora, available.toda, available.asda);
   const pa = (input.elevation + 145442.15 * (1 - (Math.max(500, input.qnh) / 1013.25) ** 0.190263)) / 1000;
   const isa = 15 - 1.9812 * pa;
@@ -388,11 +585,38 @@ export function calculateA339Takeoff(input: A339TakeoffInput): A339TakeoffEstima
     provisionalSurface: surface?.flexAllowed === false,
   };
   const { weight, cg, temperature, elevation, slope, qnh, headwind, crosswind, flap } = input;
-  if (!surface || ![weight, cg, temperature, elevation, slope, qnh, headwind, crosswind, input.tora, input.toda, input.asda, shortest].every(Number.isFinite) ||
-      weight < 125000 || cg < 15 || cg > 40 || temperature < -60 || temperature > 60 || qnh < 850 || qnh > 1100 ||
-      Math.abs(slope) > 3 || crosswind < 0 || ![0, 1, 2, 3].includes(flap) || shortest <= 0) return result;
+  if (
+    !surface ||
+    ![
+      weight,
+      cg,
+      temperature,
+      elevation,
+      slope,
+      qnh,
+      headwind,
+      crosswind,
+      input.tora,
+      input.toda,
+      input.asda,
+      shortest,
+    ].every(Number.isFinite) ||
+    weight < 125000 ||
+    cg < 15 ||
+    cg > 40 ||
+    temperature < -60 ||
+    temperature > 60 ||
+    qnh < 850 ||
+    qnh > 1100 ||
+    Math.abs(slope) > 3 ||
+    crosswind < 0 ||
+    ![0, 1, 2, 3].includes(flap) ||
+    shortest <= 0
+  )
+    return result;
   if (Math.max(pa * 1000, elevation) > base.maxPressureAlt || pa < -2) return { ...result, status: 'altitude' };
-  if (headwind < -base.maxTailwind || headwind > base.maxHeadwind || crosswind > surface.crosswind) return { ...result, status: 'wind' };
+  if (headwind < -base.maxTailwind || headwind > base.maxHeadwind || crosswind > surface.crosswind)
+    return { ...result, status: 'wind' };
 
   const chart = planningCurve(pa * 1000, temperature - isa);
   if (weight > base.maxWeight) return { ...result, status: 'weight' };
@@ -400,11 +624,19 @@ export function calculateA339Takeoff(input: A339TakeoffInput): A339TakeoffEstima
   if (weight > chart.maxWeight) return { ...result, status: 'coverage' };
   const c: Conditions = {
     chart,
-    input, surface, available, shortest, pa, isa, flatRated,
+    input,
+    surface,
+    available,
+    shortest,
+    pa,
+    isa,
+    flatRated,
     flatAllowance: Math.max(0, flatRated - temperature),
-    sqrtDensity: Math.sqrt(Math.max(0.15, (1 - 0.00687535 * Math.min(18, pa)) ** 5.25588 * 288.15 / (Math.max(-80, temperature) + 273.15))),
-    windCredit: Math.max(0, headwind) * 0.55 + Math.min(0, headwind) * 1.10,
-    pressureCorrection: (pa - elevation / 1000) * Math.max(0, elevation) / weather.referenceElevation,
+    sqrtDensity: Math.sqrt(
+      Math.max(0.15, ((1 - 0.00687535 * Math.min(18, pa)) ** 5.25588 * 288.15) / (Math.max(-80, temperature) + 273.15)),
+    ),
+    windCredit: Math.max(0, headwind) * 0.55 + Math.min(0, headwind) * 1.1,
+    pressureCorrection: ((pa - elevation / 1000) * Math.max(0, elevation)) / weather.referenceElevation,
   };
   const configurations: Flap[] = flap === 0 ? [1, 2, 3] : [flap as Flap];
   let candidate: Candidate | undefined;

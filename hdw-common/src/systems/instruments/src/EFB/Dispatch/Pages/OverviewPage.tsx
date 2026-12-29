@@ -51,7 +51,10 @@ export const OverviewPage = () => {
 
   return (
     <div className="mr-3 h-content-section-reduced w-min overflow-hidden rounded-lg border-2 border-theme-accent p-6">
-      <h1 className="font-bold">{airframeInfo.name}{wv920 && ' · WV920'}</h1>
+      <h1 className="font-bold">
+        {airframeInfo.name}
+        {wv920 && ' · WV920'}
+      </h1>
       <p>{airline}</p>
       {wv920 && <p className="text-sm">MZFW falls 1 kg per kg of TOW above {mass(WV920.sum - WV920.zfw)}.</p>}
 

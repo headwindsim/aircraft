@@ -3,7 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { A330941LandingCalculator } from './a339x_landing';
 
 // Load only the SDK landing enums, without the MSFS runtime.
-vi.mock('@flybywiresim/fbw-sdk', () => import('../../../../../../build-common/src/systems/shared/src/performance/landing'));
+vi.mock(
+  '@flybywiresim/fbw-sdk',
+  () => import('../../../../../../build-common/src/systems/shared/src/performance/landing'),
+);
 
 const calc = new A330941LandingCalculator();
 const landing = (weight: number, speed: number, flap = 1, condition = 0, reverse = false, auto = false) =>
@@ -19,7 +22,7 @@ describe('A330-941 WV920 landing estimates', () => {
   it('uses 190 t as the pivot and accepts normal landings through 191 t', () => {
     for (const weight of [127000, 140000, 180000, 189999, 190000, 190001, 191000]) {
       const vls = calc.getLandingApproach(weight, 1, 0)!.vls;
-      const correction = (weight - 190000) * (weight < 190000 ? 40 : 140) / 10000;
+      const correction = ((weight - 190000) * (weight < 190000 ? 40 : 140)) / 10000;
       expect(landing(weight, vls).mediumAutobrakeDist).toBe(Math.ceil((1670 + correction) * 1.15));
     }
     for (const weight of [126999, 191001, NaN, Infinity]) {

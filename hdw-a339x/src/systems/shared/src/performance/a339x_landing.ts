@@ -583,8 +583,14 @@ function toRadians(degrees: number): number {
 export class A330941LandingCalculator implements LandingPerformanceCalculator {
   /** Normal simulator reference only. Keep the entered VAPP independent of this estimate. */
   public getLandingApproach(weight: number, flaps: LandingFlapsConfig, headwind: number) {
-    if (!Number.isFinite(weight) || weight < 127000 || weight > 191000 || !Number.isFinite(headwind) ||
-        (flaps !== LandingFlapsConfig.Full && flaps !== LandingFlapsConfig.Conf3)) return undefined;
+    if (
+      !Number.isFinite(weight) ||
+      weight < 127000 ||
+      weight > 191000 ||
+      !Number.isFinite(headwind) ||
+      (flaps !== LandingFlapsConfig.Full && flaps !== LandingFlapsConfig.Conf3)
+    )
+      return undefined;
 
     const table = flaps === LandingFlapsConfig.Full ? CONF_FULL_VLS : CONF3_VLS;
     const vls = getInterpolatedVlsTableValue(weight / 1000, table);
@@ -625,67 +631,71 @@ export class A330941LandingCalculator implements LandingPerformanceCalculator {
     autoland: boolean,
   ): { maxAutobrakeDist: number; mediumAutobrakeDist: number; lowAutobrakeDist: number } {
     const approach = this.getLandingApproach(weight, flaps, 0);
-    if (!approach || overweightProcedure || !runwayConditionLandingData[runwayCondition] ||
-        ![approachSpeed, windDirection, windMagnitude, runwayHeading, altitude, temperature, slope, pressure].every(Number.isFinite) ||
-        pressure <= 0 || approachSpeed < approach.vls + (autoland ? 5 : 0)) {
+    if (
+      !approach ||
+      overweightProcedure ||
+      !runwayConditionLandingData[runwayCondition] ||
+      ![approachSpeed, windDirection, windMagnitude, runwayHeading, altitude, temperature, slope, pressure].every(
+        Number.isFinite,
+      ) ||
+      pressure <= 0 ||
+      approachSpeed < approach.vls + (autoland ? 5 : 0)
+    ) {
       return { maxAutobrakeDist: NaN, mediumAutobrakeDist: NaN, lowAutobrakeDist: NaN };
     }
 
     return {
-      maxAutobrakeDist:
-        this.calculateRequiredLandingDistance(
-          weight,
-          flaps,
-          runwayCondition,
-          AutobrakeMode.Max,
-          approachSpeed,
-          windDirection,
-          windMagnitude,
-          runwayHeading,
-          reverseThrust,
-          altitude,
-          temperature,
-          slope,
-          overweightProcedure,
-          pressure,
-          autoland,
-        ),
-      mediumAutobrakeDist:
-        this.calculateRequiredLandingDistance(
-          weight,
-          flaps,
-          runwayCondition,
-          AutobrakeMode.Medium,
-          approachSpeed,
-          windDirection,
-          windMagnitude,
-          runwayHeading,
-          reverseThrust,
-          altitude,
-          temperature,
-          slope,
-          overweightProcedure,
-          pressure,
-          autoland,
-        ),
-      lowAutobrakeDist:
-        this.calculateRequiredLandingDistance(
-          weight,
-          flaps,
-          runwayCondition,
-          AutobrakeMode.Low,
-          approachSpeed,
-          windDirection,
-          windMagnitude,
-          runwayHeading,
-          reverseThrust,
-          altitude,
-          temperature,
-          slope,
-          overweightProcedure,
-          pressure,
-          autoland,
-        ),
+      maxAutobrakeDist: this.calculateRequiredLandingDistance(
+        weight,
+        flaps,
+        runwayCondition,
+        AutobrakeMode.Max,
+        approachSpeed,
+        windDirection,
+        windMagnitude,
+        runwayHeading,
+        reverseThrust,
+        altitude,
+        temperature,
+        slope,
+        overweightProcedure,
+        pressure,
+        autoland,
+      ),
+      mediumAutobrakeDist: this.calculateRequiredLandingDistance(
+        weight,
+        flaps,
+        runwayCondition,
+        AutobrakeMode.Medium,
+        approachSpeed,
+        windDirection,
+        windMagnitude,
+        runwayHeading,
+        reverseThrust,
+        altitude,
+        temperature,
+        slope,
+        overweightProcedure,
+        pressure,
+        autoland,
+      ),
+      lowAutobrakeDist: this.calculateRequiredLandingDistance(
+        weight,
+        flaps,
+        runwayCondition,
+        AutobrakeMode.Low,
+        approachSpeed,
+        windDirection,
+        windMagnitude,
+        runwayHeading,
+        reverseThrust,
+        altitude,
+        temperature,
+        slope,
+        overweightProcedure,
+        pressure,
+        autoland,
+      ),
     };
   }
 
@@ -738,8 +748,8 @@ export class A330941LandingCalculator implements LandingPerformanceCalculator {
     // Each coefficient applies per 10,000 kg about the 190 t reference, independent of MLW.
     // Interpolate partial intervals as for the other simulator corrections.
     const steps = (weight - 190000) / 10000;
-    const weightCorrection = Math.abs(steps) *
-      (steps < 0 ? landingData.weightCorrectionBelow : landingData.weightCorrectionAbove);
+    const weightCorrection =
+      Math.abs(steps) * (steps < 0 ? landingData.weightCorrectionBelow : landingData.weightCorrectionAbove);
 
     let speedDifference = approachSpeed - targetApproachSpeed;
     if (speedDifference < 0) {
