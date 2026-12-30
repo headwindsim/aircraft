@@ -10,8 +10,8 @@ import {
   HEventPublisher,
   InstrumentBackplane,
   Subject,
-  AdcPublisher
-} from '@microsoft/msfs-sdk'
+  AdcPublisher,
+} from '@microsoft/msfs-sdk';
 import {
   a320EfisRangeSettings,
   a320NdModeChange,
@@ -116,7 +116,6 @@ class NDInstrument implements FsInstrument {
     this.fuelSystemPublisher = new FuelSystemPublisher(this.bus);
     this.adcPublisher = new AdcPublisher(this.bus);
 
-
     this.adirsValueProvider = new AdirsValueProvider(this.bus, this.simVarPublisher, side);
 
     this.clock = new Clock(this.bus);
@@ -199,7 +198,7 @@ class NDInstrument implements FsInstrument {
   }
 
   public onInteractionEvent(args: string[]): void {
-    switch(true) {
+    switch (true) {
       case args[0].endsWith(`A32NX_EFIS_${this.efisSide}_CHRONO_PUSHED`):
         this.bus.getPublisher<NDControlEvents>().pub('chrono_pushed', undefined);
         break;

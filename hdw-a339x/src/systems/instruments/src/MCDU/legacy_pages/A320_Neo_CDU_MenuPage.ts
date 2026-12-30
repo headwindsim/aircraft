@@ -3,7 +3,6 @@ import { Column, FormatTemplate } from '../legacy/A320_Neo_CDU_Format';
 import { CDUIdentPage } from './A330_Neo_CDU_IdentPage';
 import { CDU_AIDS_MainMenu } from './aids/A320_Neo_CDU_AIDS_Menu';
 import { CDUAtsuMenu } from './atsu/A320_Neo_CDU_ATSU_Menu';
-import { CDUCfdsMainMenu } from './cfdiu/A320_Neo_CDU_CFDS_Menu';
 import { NXSystemMessages } from '../messages/NXSystemMessages';
 import { LegacyFmsPageInterface } from '../legacy/LegacyFmsPageInterface';
 import { LegacyAtsuPageInterface } from '../legacy/LegacyAtsuPageInterface';
@@ -15,12 +14,12 @@ export class CDUMenuPage {
     // The MCDU MENU does not maintain an editable scratchpad... subsystems and the backup nav do that.
     mcdu.activateMcduScratchpad();
 
-    const fmActive = mcdu.activeSystem === "FMGC";
-    const atsuActive = mcdu.activeSystem === "ATSU";
-    const acarsActive = mcdu.activeSystem === "ACARS";
-    const acmsActive = mcdu.activeSystem === "ACMS";
-    const cmsActive = mcdu.activeSystem === "CMS";
-    const satActive = mcdu.activeSystem === "SAT";
+    const fmActive = mcdu.activeSystem === 'FMGC';
+    const atsuActive = mcdu.activeSystem === 'ATSU';
+    const acarsActive = mcdu.activeSystem === 'ACARS';
+    const acmsActive = mcdu.activeSystem === 'ACMS';
+    const cmsActive = mcdu.activeSystem === 'CMS';
+    const satActive = mcdu.activeSystem === 'SAT';
 
     // delay to get text and draw already connected subsystem page
     const connectedSubsystemDelay = 200;

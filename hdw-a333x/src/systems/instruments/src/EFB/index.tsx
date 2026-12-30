@@ -7,7 +7,6 @@ import { render } from '@instruments/common/index';
 import { AircraftContext, EfbWrapper, syncSettingsFromPersistentStorage } from '@flybywiresim/flypad';
 import { A320FailureDefinitions } from '@failures';
 import { A330343LandingCalculator } from '@shared/performance/a333x_landing';
-import { A330343TakeoffPerformanceCalculator } from '@shared/performance/a333x_takeoff';
 import { AutomaticCallOutsPage } from './Pages/AutomaticCallOutsPage';
 import { a32nxSyncedSettings } from 'instruments/src/EFB/settingsSync';
 
