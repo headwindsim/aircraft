@@ -16,8 +16,9 @@ export function getInstrumentsIgniterTasks() {
     const instrumentPath = join(Directories.instruments, 'src', name);
     const config = JSON.parse(fs.readFileSync(join(instrumentPath, 'config.json')));
     return new ExecTask(name, `cd build-a339x && mach build -f ${name}`, [
-      join('build-a339x/src/systems/instruments/src', name),
-      'build-a339x/src/systems/instruments/src/Common',
+      // Every bundle contains shared code from both folders, so a change there has to rebuild all instruments.
+      'build-a339x/src/systems',
+      'build-common/src/systems',
       join('build-a339x/out/headwindsim-aircraft-a330-900/html_ui/Pages/VCockpit/Instruments/A339X', name),
       ...(config.extraDeps || []).map((p) =>
         path.isAbsolute(p)
