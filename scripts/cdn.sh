@@ -5,7 +5,7 @@ RCLONE_REMOTE="cloudflare-r2"
 CDN_URL="cdn.headwindsim.net"
 FILES=${1}
 R2_BUCKET="headwindsim"
-CDN_DIR=${2:-"addons/a339x/test"}
+CDN_DIR=${2:-"addons/simulator/addon/test"}
 
 echo "Syncing files from: ${FILES}/*"
 echo "Syncing to: $RCLONE_REMOTE:$CDN_DIR"

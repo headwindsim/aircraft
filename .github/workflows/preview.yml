@@ -1,8 +1,8 @@
-name: Preview
+name: Preview - FS2024
 on:
   push:
     tags:
-      - 'preview*'
+      - '2024.preview*'
 
 jobs:
   build-a339x:
@@ -18,9 +18,10 @@ jobs:
       BUILD_DIR_NAME: preview
       AIRCRAFT_PROJECT_PREFIX: a339x
       AIRCRAFT_VARIANT: a330-941
+      CDN_BUCKET_DESTINATION: addons/msfs2024/a339x/preview
     steps:
       - name: Maximize build space
-        uses: AdityaGarg8/remove-unwanted-software@v4.1
+        uses: AdityaGarg8/remove-unwanted-software@v5.1
         with:
           remove-android: 'true'
           remove-dotnet: 'true'
@@ -50,12 +51,9 @@ jobs:
           ./scripts/dev-env/run.sh ./scripts/setup.sh --clean
           sudo apt-get update
           sudo apt-get install -y rclone
-      - name: Copy Sources
-        run: |
-          ./scripts/dev-env/run.sh ./scripts/copy_a339x.sh
       - name: Build A339X Package
         run: |
-          ./scripts/dev-env/run.sh ./scripts/build_a339x.sh --no-tty -j 4
+          ./scripts/dev-env/run.sh ./scripts/build.sh -r "a339x" --no-tty -j 4
           docker system prune -af
       - name: Build Fragmenter modules
         run: |
@@ -81,6 +79,5 @@ jobs:
         env:
           CLOUDFLARE_CDN_ZONE_ID: ${{ secrets.CLOUDFLARE_CDN_ZONE_ID }}
           CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
-          CDN_BUCKET_DESTINATION: addons/a339x/preview
         run: |
           ./scripts/cdn.sh ./build-a339x/out/build-modules $CDN_BUCKET_DESTINATION

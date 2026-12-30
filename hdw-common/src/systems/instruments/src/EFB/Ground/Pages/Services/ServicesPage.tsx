@@ -4,7 +4,7 @@
 
 /* eslint-disable no-console */
 import React from 'react';
-import { AirframeType } from '@flybywiresim/fbw-sdk';
+import { AirframeType } from '@flybywiresim/fbw-sdk-react';
 import { useAppSelector } from '@flybywiresim/flypad';
 import { A330Services } from './A330_941/A330Services';
 import { SU95Services } from './SU100_95/SU95Services';

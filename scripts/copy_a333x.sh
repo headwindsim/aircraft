@@ -12,8 +12,12 @@ cp -ra ./flybywire/fbw-common/. ./build-common
 cp -ra ./hdw-common/. ./build-common
 cp -ra ./hdw-a333x-common/. ./build-common
 
-#remove directory if it exist
-rm -rf ./build-a333x
+#remove directory if it exist (with --keep-out only the sources, the finished package stays)
+if [ "$1" == "--keep-out" ]; then
+  rm -rf ./build-a333x/src
+else
+  rm -rf ./build-a333x
+fi
 
 # create directory
 mkdir -p ./build-a333x/src
@@ -51,12 +55,12 @@ cp -ra ./flybywire/fbw-a32nx/src/base/flybywire-aircraft-a320-neo/html_ui/CSS/. 
 cp -ra ./flybywire/fbw-a32nx/src/base/flybywire-aircraft-a320-neo/html_ui/Fonts/fbw-a32nx/. ./build-a333x/out/headwindsim-aircraft-a330-300/html_ui/Fonts/A333X
 cp -ra ./flybywire/fbw-a32nx/src/base/flybywire-aircraft-a320-neo/html_ui/Images/fbw-a32nx/. ./build-a333x/out/headwindsim-aircraft-a330-300/html_ui/Images/A333X
 cp -ra ./flybywire/fbw-a32nx/src/base/flybywire-aircraft-a320-neo/html_ui/JS/fbw-a32nx/. ./build-a333x/out/headwindsim-aircraft-a330-300/html_ui/JS/A333X
-cp -ra ./flybywire/fbw-a32nx/src/base/flybywire-aircraft-a320-neo/html_ui/Pages/A32NX_Core ./build-a333x/out/headwindsim-aircraft-a330-300/html_ui/Pages/A333X_Core
-cp -ra ./flybywire/fbw-a32nx/src/base/flybywire-aircraft-a320-neo/html_ui/Pages/A32NX_Utils ./build-a333x/out/headwindsim-aircraft-a330-300/html_ui/Pages/A333X_Utils
-cp -ra ./flybywire/fbw-a32nx/src/base/flybywire-aircraft-a320-neo/html_ui/Pages/VCockpit/Instruments/Airliners/FlyByWire_A320_Neo ./build-a333x/out/headwindsim-aircraft-a330-300/html_ui/Pages/VCockpit/Instruments/Airliners/Headwind_A333X
-cp -ra ./flybywire/fbw-a32nx/src/base/flybywire-aircraft-a320-neo/html_ui/Pages/VCockpit/Instruments/NavSystems/A320_Neo ./build-a333x/out/headwindsim-aircraft-a330-300/html_ui/Pages/VCockpit/Instruments/NavSystems/A333X
-cp -ra ./flybywire/fbw-a32nx/src/base/flybywire-aircraft-a320-neo/html_ui/Pages/VLivery/Liveries/A32NX_Registration ./build-a333x/out/headwindsim-aircraft-a330-300/html_ui/Pages/VLivery/Liveries/Registration/A333X
-cp -ra ./flybywire/fbw-a32nx/src/base/flybywire-aircraft-a320-neo/html_ui/Pages/VLivery/Liveries/A32NX_Printer ./build-a333x/out/headwindsim-aircraft-a330-300/html_ui/Pages/VLivery/Liveries/Printer/A333X
+cp -ra ./flybywire/fbw-a32nx/src/base/flybywire-aircraft-a320-neo/html_ui/Pages/A32NX_Core/. ./build-a333x/out/headwindsim-aircraft-a330-300/html_ui/Pages/A333X_Core
+cp -ra ./flybywire/fbw-a32nx/src/base/flybywire-aircraft-a320-neo/html_ui/Pages/A32NX_Utils/. ./build-a333x/out/headwindsim-aircraft-a330-300/html_ui/Pages/A333X_Utils
+cp -ra ./flybywire/fbw-a32nx/src/base/flybywire-aircraft-a320-neo/html_ui/Pages/VCockpit/Instruments/Airliners/FlyByWire_A320_Neo/. ./build-a333x/out/headwindsim-aircraft-a330-300/html_ui/Pages/VCockpit/Instruments/Airliners/Headwind_A333X
+cp -ra ./flybywire/fbw-a32nx/src/base/flybywire-aircraft-a320-neo/html_ui/Pages/VCockpit/Instruments/NavSystems/A320_Neo/. ./build-a333x/out/headwindsim-aircraft-a330-300/html_ui/Pages/VCockpit/Instruments/NavSystems/A333X
+cp -ra ./flybywire/fbw-a32nx/src/base/flybywire-aircraft-a320-neo/html_ui/Pages/VLivery/Liveries/A32NX_Registration/. ./build-a333x/out/headwindsim-aircraft-a330-300/html_ui/Pages/VLivery/Liveries/Registration/A333X
+cp -ra ./flybywire/fbw-a32nx/src/base/flybywire-aircraft-a320-neo/html_ui/Pages/VLivery/Liveries/A32NX_Printer/. ./build-a333x/out/headwindsim-aircraft-a330-300/html_ui/Pages/VLivery/Liveries/Printer/A333X
 
 # remove fbw submodule
 #rm -rf ./flybywire

@@ -3,8 +3,8 @@
 
 import React from 'react';
 
-import { usePersistentNumberProperty } from '@flybywiresim/fbw-sdk';
-import { pathify, SettingItem, SettingsPage, t, Toggle } from '@flybywiresim/flypad';
+import { usePersistentNumberProperty } from '@flybywiresim/fbw-sdk-react';
+import { pathify, SettingGroup, SettingItem, SettingsPage, t, Toggle } from '@flybywiresim/flypad';
 import { A330X_DEFAULT_RADIO_AUTO_CALL_OUTS, A330XRadioAutoCallOutFlags } from '../../../../shared/src/AutoCallOuts';
 
 export const AutomaticCallOutsPage: React.FC = () => {
@@ -81,23 +81,21 @@ export const AutomaticCallOutsPage: React.FC = () => {
               onToggle={() => toggleRadioAcoFlag(A330XRadioAutoCallOutFlags.OneThousand)}
             />
           </SettingItem>
-          {/* TODO enable this when the new rust FWC is merged with the 500 hundred GS inhibit logic */}
-          {/* <SettingGroup> */}
-          {/* groupType="parent" */}
-          <SettingItem name="Five Hundred">
-            <Toggle
-              value={(autoCallOuts & A330XRadioAutoCallOutFlags.FiveHundred) > 0}
-              onToggle={() => toggleRadioAcoFlag(A330XRadioAutoCallOutFlags.FiveHundred)}
-            />
-          </SettingItem>
-          {/* <SettingItem name={t('Settings.AutomaticCallOuts.FiveHundredGlide')} groupType="sub">
-                            <Toggle
-                                value={(autoCallOuts & RadioAutoCallOutFlags.FiveHundredGlide) > 0}
-                                disabled={(autoCallOuts & RadioAutoCallOutFlags.FiveHundred) === 0}
-                                onToggle={() => toggleRadioAcoFlag(RadioAutoCallOutFlags.FiveHundredGlide)}
-                            />
-                        </SettingItem> */}
-          {/* </SettingGroup> */}
+          <SettingGroup>
+            <SettingItem name="Five Hundred" groupType="parent">
+              <Toggle
+                value={(autoCallOuts & A330XRadioAutoCallOutFlags.FiveHundred) > 0}
+                onToggle={() => toggleRadioAcoFlag(A330XRadioAutoCallOutFlags.FiveHundred)}
+              />
+            </SettingItem>
+            <SettingItem name={t('Settings.AutomaticCallOuts.FiveHundredGlide')} groupType="sub">
+              <Toggle
+                value={(autoCallOuts & A330XRadioAutoCallOutFlags.FiveHundredGlide) > 0}
+                disabled={(autoCallOuts & A330XRadioAutoCallOutFlags.FiveHundred) === 0}
+                onToggle={() => toggleRadioAcoFlag(A330XRadioAutoCallOutFlags.FiveHundredGlide)}
+              />
+            </SettingItem>
+          </SettingGroup>
           <SettingItem name="Four Hundred">
             <Toggle
               value={(autoCallOuts & A330XRadioAutoCallOutFlags.FourHundred) > 0}

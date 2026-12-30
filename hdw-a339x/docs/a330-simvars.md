@@ -33,6 +33,7 @@
       - [ARINC429 Output Bus](#arinc429-output-bus-1)
       - [Hardwired Discretes](#hardwired-discretes)
   - [Landing Gear (ATA 32)](#landing-gear-ata-32)
+  - [Lighting (ATA 33)](#lighting-ata-33)
   - [ATC (ATA 34)](#atc-ata-34)
   - [Radio Altimeter (ATA 34)](#radio-altimeter-ata-34)
   - [GPWS / TAWS (ATA 34)](#gpws--taws-ata-34)
@@ -4048,6 +4049,28 @@ Use the `A32NXDisplayManagementPublisher` for these in A32NX code.
   - Right DMC copy of IR3 pitch angle.
   - Arinc429Word<Degrees>
 
+- `L:A32NX_DMC_DH_LEFT`
+  - Left DMC copy of the FM radio minimum
+  - Arinc429Word<Feet>
+
+- `L:A32NX_DMC_DH_RIGHT`
+  - Right DMC copy of the FM radio minimum
+  - Arinc429Word<Feet>
+
+- `L:A32NX_DMC_DISCRETE_WORD_270_LEFT`
+  - The Left DMC discrete word. Raw ARINC word.
+     | Bit |            Description            |
+     |:---:|:---------------------------------:|
+     | 20  | Altitude less than hundred feet above baro minimum |
+     | 21  | Altitude below baro minimum |
+
+- `L:A32NX_DMC_DISCRETE_WORD_270_RIGHT`
+  - The Right DMC discrete word. Raw ARINC word.
+     | Bit |            Description            |
+     |:---:|:---------------------------------:|
+     | 20  | Altitude less than hundred feet above baro minimum |
+     | 21  | Altitude below baro minimum |
+
 
 ### ECP
 
@@ -4280,6 +4303,17 @@ Use the `A339XEcpBusPublisher` and `A339XEcpBusEvents` for these in A339X code.
     - Indicates that gear lever just hit the baulk lock mechanism
     - Boolean
 
+## Lighting (ATA 33)
+
+- `L:A32NX_LIGHTS_NAV_LOGO`
+  - The state of the NAV/LOGO LT switch.
+  - Enum
+    | Mode     | Value |
+    |----------|-------|
+    | Off      | 0     |
+    | System 1 | 1     |
+    | System 2 | 2     |
+
 ## ATC (ATA 34)
 
 - A32NX_TRANSPONDER_MODE
@@ -4479,14 +4513,6 @@ Use the `A339XEcpBusPublisher` and `A339XEcpBusEvents` for these in A339X code.
     - Boolean
     - Indicates whether the GPWS LDG FLAP 3 pushbutton is ON
 
-- A32NX_GPWS_GROUND_STATE
-    - Boolean
-    - Indicates whether the GPWS is in ground vs airborne mode
-
-- A32NX_GPWS_APPROACH_STATE
-    - Boolean
-    - Indicates whether the GPWS is in Approach vs Takeoff mode
-
 ## ROW / ROP / OANS (ATA 34)
 
 - A32NX_ROW_ROP_WORD_1
@@ -4565,6 +4591,7 @@ Use the `A339XEcpBusPublisher` and `A339XEcpBusEvents` for these in A339X code.
 
 - A32NX_EFIS_{side}_NAVAID_{1|2}_MODE
     - Enum
+    - Deprecated
     - Provides the selected NAVAIDs for display on the EFIS
       Value | Meaning
       --- | ---
@@ -4577,6 +4604,7 @@ Use the `A339XEcpBusPublisher` and `A339XEcpBusEvents` for these in A339X code.
 
 - A32NX_EFIS_{side}_ND_MODE
     - Enum
+    - Deprecated
     - Provides the selected navigation display mode for the EFIS
       Value | Meaning
       --- | ---
@@ -4591,6 +4619,7 @@ Use the `A339XEcpBusPublisher` and `A339XEcpBusEvents` for these in A339X code.
 
 - A32NX_EFIS_{side}_ND_RANGE
     - Enum
+    - Deprecated
     - Provides the selected navigation display range for the EFIS
       Value | Meaning
       --- | ---
@@ -4606,6 +4635,7 @@ Use the `A339XEcpBusPublisher` and `A339XEcpBusEvents` for these in A339X code.
 
 - A32NX_EFIS_{side}_OPTION
     - Flags
+    - Deprecated
     - Provides a bitmask of the selected EFIS option/overlays
       Value | Meaning
       --- | ---
@@ -4621,15 +4651,18 @@ Use the `A339XEcpBusPublisher` and `A339XEcpBusEvents` for these in A339X code.
 
 - A32NX_TRK_FPA_MODE_ACTIVE
     - Bool
+    - Deprecated
     - True if TRK/FPA mode is active
 
 - A32NX_AUTOPILOT_HEADING_SELECTED
     - Number (Degrees)
+    - Deprecated
     - Indicates the selected heading on the FCU, instantly updated
     - In case of managed heading mode, the value is -1
 
 - A32NX_FCU_ALT_MANAGED
     - Boolean
+    - Deprecated
     - Indicates if managed altitude mode is active (dot)
       State | Value
       --- | ---
@@ -4638,6 +4671,7 @@ Use the `A339XEcpBusPublisher` and `A339XEcpBusEvents` for these in A339X code.
 
 - A32NX_FCU_VS_MANAGED
     - Boolean
+    - Deprecated
     - Indicates if managed VS/FPA mode is active
       State | Value
       --- | ---
@@ -4646,10 +4680,12 @@ Use the `A339XEcpBusPublisher` and `A339XEcpBusEvents` for these in A339X code.
 
 - A32NX_AUTOPILOT_NOSEWHEEL_DEMAND
     - Percent over 100
+    - Deprecated
     - Steering demand from autopilot to BSCU [-1;1] -1 left, 0 middle
 
 - A32NX_FMA_LATERAL_MODE
     - Enum
+    - Deprecated
     - Indicates **engaged** lateral mode of the Flight Director / Autopilot
       Mode | Value
       --- | ---
@@ -4668,6 +4704,7 @@ Use the `A339XEcpBusPublisher` and `A339XEcpBusEvents` for these in A339X code.
 
 - A32NX_FMA_LATERAL_ARMED
     - Bitmask
+    - Deprecated
     - Indicates **armed** lateral mode of the Flight Director / Autopilot
       Mode | Bit
       --- | ---
@@ -4676,6 +4713,7 @@ Use the `A339XEcpBusPublisher` and `A339XEcpBusEvents` for these in A339X code.
 
 - A32NX_FMA_VERTICAL_MODE
     - Enum
+    - Deprecated
     - Indicates **engaged** vertical mode of the Flight Director / Autopilot
       Mode | Value
       --- | ---
@@ -4702,6 +4740,7 @@ Use the `A339XEcpBusPublisher` and `A339XEcpBusEvents` for these in A339X code.
 
 - A32NX_FMA_VERTICAL_ARMED
     - Bitmask
+    - Deprecated
     - Indicates **armed** vertical mode of the Flight Director / Autopilot
       Mode | Bit
       --- | ---
@@ -4715,6 +4754,7 @@ Use the `A339XEcpBusPublisher` and `A339XEcpBusEvents` for these in A339X code.
 
 - A32NX_FMA_EXPEDITE_MODE
     - Boolean
+    - Deprecated
     - Indicates if expedite mode is engaged
       State | Value
       --- | ---
@@ -4723,6 +4763,7 @@ Use the `A339XEcpBusPublisher` and `A339XEcpBusEvents` for these in A339X code.
 
 - A32NX_AUTOPILOT_AUTOLAND_WARNING
     - Boolean
+    - Deprecated
     - Indicates if Autoland warning light is illuminated
     - Possible values:
       State | Value
@@ -4732,6 +4773,7 @@ Use the `A339XEcpBusPublisher` and `A339XEcpBusEvents` for these in A339X code.
 
 - A32NX_AUTOPILOT_ACTIVE
     - Boolean
+    - Deprecated
     - Indicates if any Autopilot is engaged
     - Possible values:
       State | Value
@@ -4741,6 +4783,7 @@ Use the `A339XEcpBusPublisher` and `A339XEcpBusEvents` for these in A339X code.
 
 - A32NX_AUTOPILOT_{index}_ACTIVE
     - Boolean
+    - Deprecated
     - Indicates if Autopilot {index} is enaged, first Autopilot has the index 1
     - Possible values:
       State | Value
@@ -4750,11 +4793,13 @@ Use the `A339XEcpBusPublisher` and `A339XEcpBusEvents` for these in A339X code.
 
 - A32NX_AUTOPILOT_H_DOT_RADIO
     - Number (Feet per minute)
+    - Deprecated
     - Indicates the current estimated vertical speed relative to the runway
     - Important: the signal is only usable above the runway and is not to be used elsewhere
 
 - A32NX_AUTOTHRUST_STATUS
     - Enum
+    - Deprecated
     - Indicates the current status of the ATHR system
       Mode | Value
       --- | ---
@@ -4764,28 +4809,44 @@ Use the `A339XEcpBusPublisher` and `A339XEcpBusEvents` for these in A339X code.
 
 - A32NX_AUTOTHRUST_MODE
     - Enum
+    - Deprecated
     - Indicates the current thrust mode of the ATHR system
       Mode | Value
       --- | ---
       NONE | 0
+      MAN_TOGA | 1
+      MAN_FLEX | 3
+      MAN_MCT | 5
+      MAN_THR | 6
+      SPEED | 7
+      MACH | 8
+      THR_MCT | 9
+      THR_CLB | 10
+      THR_LVR | 11
+      THR_IDLE | 12
       A_FLOOR | 13
+      TOGA_LK | 14
 
 - A32NX_AUTOPILOT_SPEED_SELECTED
     - SPEED mode: 100 to 399 (knots)
     - MACH mode: 0.10 to 0.99 (M)
+    - Deprecated
     - Indicates the selected speed on the FCU, instantly updated
     - In case of managed speed mode, the value is -1
 
 - A32NX_AUTOPILOT_FPA_SELECTED
     - Number (Degrees)
+    - Deprecated
     - Indicates the selected FPA on the FCU, instantly updated
 
 - A32NX_AUTOPILOT_VS_SELECTED
     - Number (Feet per minute)
+    - Deprecated
     - Indicates the selected V/S on the FCU, instantly updated
 
 - A32NX_FCU_SPD_MANAGED_DASHES
     - Boolean
+    - Deprecated
     - Indicates if managed speed/mach mode is active and a numerical value is not displayed
       State | Value
       --- | ---
@@ -4794,6 +4855,7 @@ Use the `A339XEcpBusPublisher` and `A339XEcpBusEvents` for these in A339X code.
 
 - A32NX_FCU_SPD_MANAGED_DOT
     - Boolean
+    - Deprecated
     - Indicates if managed speed/mach mode is active
       State | Value
       --- | ---
@@ -4802,6 +4864,7 @@ Use the `A339XEcpBusPublisher` and `A339XEcpBusEvents` for these in A339X code.
 
 - A32NX_FCU_HDG_MANAGED_DASHES
     - Boolean
+    - Deprecated
     - Indicates if managed heading mode is active and a numerical value is not displayed
       State | Value
       --- | ---
@@ -4810,6 +4873,7 @@ Use the `A339XEcpBusPublisher` and `A339XEcpBusEvents` for these in A339X code.
 
 - A32NX_FCU_HDG_MANAGED_DOT
     - Boolean
+    - Deprecated
     - Indicates if managed heading mode is active or armed
       State | Value
       --- | ---
@@ -4818,8 +4882,11 @@ Use the `A339XEcpBusPublisher` and `A339XEcpBusEvents` for these in A339X code.
 
 - A32NX_AUTOTHRUST_MODE_MESSAGE
     - Enum
+    - Deprecated
     - Indicates ATHR related message to be displayed on the PFD
       Mode | Value
       --- | ---
       NONE | 0
       LVR_CLB | 3
+      LVR_MCT | 4
+      LVR_ASYM | 5

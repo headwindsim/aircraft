@@ -1932,6 +1932,75 @@
         <Sound WwiseEvent="rubber_duck" WwiseData="true" NodeName="RUBBERDUCK" LocalVar="A339X_RUBBERDUCK_SOUND" Continuous="false">
             <Range LowerBound="1"/>
         </Sound>
+
+        <!-- FWS callouts ====================================================================================-->
+        <Sound WwiseData="true" WwiseEvent="5_330" NodeName="WIPER_BASE_L" LocalVar="A32NX_FWS_AUDIO_5" Continuous="false">
+            <Range LowerBound="1"/>
+        </Sound>
+        <Sound WwiseData="true" WwiseEvent="10_330" NodeName="WIPER_BASE_L" LocalVar="A32NX_FWS_AUDIO_10" Continuous="false">
+            <Range LowerBound="1"/>
+        </Sound>
+        <Sound WwiseData="true" WwiseEvent="20_330" NodeName="WIPER_BASE_L" LocalVar="A32NX_FWS_AUDIO_20" Continuous="false">
+            <Range LowerBound="1"/>
+        </Sound>
+        <Sound WwiseData="true" WwiseEvent="30_330" NodeName="WIPER_BASE_L" LocalVar="A32NX_FWS_AUDIO_30" Continuous="false">
+            <Range LowerBound="1"/>
+        </Sound>
+        <Sound WwiseData="true" WwiseEvent="40_330" NodeName="WIPER_BASE_L" LocalVar="A32NX_FWS_AUDIO_40" Continuous="false">
+            <Range LowerBound="1"/>
+        </Sound>
+        <Sound WwiseData="true" WwiseEvent="50_330" NodeName="WIPER_BASE_L" LocalVar="A32NX_FWS_AUDIO_50" Continuous="false">
+            <Range LowerBound="1"/>
+        </Sound>
+        <Sound WwiseData="true" WwiseEvent="60_330" NodeName="WIPER_BASE_L" LocalVar="A32NX_FWS_AUDIO_60" Continuous="false">
+            <Range LowerBound="1"/>
+        </Sound>
+        <Sound WwiseData="true" WwiseEvent="70_330" NodeName="WIPER_BASE_L" LocalVar="A32NX_FWS_AUDIO_70" Continuous="false">
+            <Range LowerBound="1"/>
+        </Sound>
+        <Sound WwiseData="true" WwiseEvent="80_330" NodeName="WIPER_BASE_L" LocalVar="A32NX_FWS_AUDIO_80" Continuous="false">
+            <Range LowerBound="1"/>
+        </Sound>
+        <Sound WwiseData="true" WwiseEvent="90_330" NodeName="WIPER_BASE_L" LocalVar="A32NX_FWS_AUDIO_90" Continuous="false">
+            <Range LowerBound="1"/>
+        </Sound>
+        <Sound WwiseData="true" WwiseEvent="100_330" NodeName="WIPER_BASE_L" LocalVar="A32NX_FWS_AUDIO_100" Continuous="false">
+            <Range LowerBound="1"/>
+        </Sound>
+        <Sound WwiseData="true" WwiseEvent="200_330" NodeName="WIPER_BASE_L" LocalVar="A32NX_FWS_AUDIO_200" Continuous="false">
+            <Range LowerBound="1"/>
+        </Sound>
+        <Sound WwiseData="true" WwiseEvent="300_330" NodeName="WIPER_BASE_L" LocalVar="A32NX_FWS_AUDIO_300" Continuous="false">
+            <Range LowerBound="1"/>
+        </Sound>
+        <Sound WwiseData="true" WwiseEvent="400_330" NodeName="WIPER_BASE_L" LocalVar="A32NX_FWS_AUDIO_400" Continuous="false">
+            <Range LowerBound="1"/>
+        </Sound>
+        <Sound WwiseData="true" WwiseEvent="500_330" NodeName="WIPER_BASE_L" LocalVar="A32NX_FWS_AUDIO_500" Continuous="false">
+            <Range LowerBound="1"/>
+        </Sound>
+        <Sound WwiseData="true" WwiseEvent="1000_330" NodeName="WIPER_BASE_L" LocalVar="A32NX_FWS_AUDIO_1000" Continuous="false">
+            <Range LowerBound="1"/>
+        </Sound>
+        <Sound WwiseData="true" WwiseEvent="2000_330" NodeName="WIPER_BASE_L" LocalVar="A32NX_FWS_AUDIO_2000" Continuous="false">
+            <Range LowerBound="1"/>
+        </Sound>
+        <Sound WwiseData="true" WwiseEvent="new_2500" NodeName="WIPER_BASE_L" LocalVar="A32NX_FWS_AUDIO_2500" Continuous="false">
+            <Range LowerBound="1"/>
+        </Sound>
+        <Sound WwiseData="true" WwiseEvent="new_2_500" NodeName="WIPER_BASE_L" LocalVar="A32NX_FWS_AUDIO_25_00" Continuous="false">
+            <Range LowerBound="1"/>
+        </Sound>
+        <!-- TODO this should be Continuous false once the silence is removed from the sample -->
+        <Sound WwiseData="true" WwiseEvent="new_retard" NodeName="WIPER_BASE_L" LocalVar="A32NX_FWS_AUDIO_RETARD" Continuous="true">
+            <Range LowerBound="1"/>
+        </Sound>
+        <Sound WwiseData="true" WwiseEvent="aural_100above" NodeName="WIPER_BASE_L" LocalVar="A32NX_FWS_AUDIO_100_ABOVE" Continuous="false">
+            <Range LowerBound="1"/>
+        </Sound>
+        <Sound WwiseData="true" WwiseEvent="aural_minimumnew" NodeName="WIPER_BASE_L" LocalVar="A32NX_FWS_AUDIO_MINIMUMS" Continuous="false">
+            <Range LowerBound="1"/>
+        </Sound>
     </SimVarSounds>
 
     <!-- AvionicSounds ========================================================================================== -->
@@ -1944,30 +2013,6 @@
         <Sound WwiseEvent="3click" WwiseData="true" NodeName="PEDALS_LEFT" Continuous="false" />
         <Sound WwiseData="true" WwiseEvent="fwdgalley" NodeName="WIPER_BASE_L" />
         <Sound WwiseData="true" WwiseEvent="cpdlc_ring" NodeName="WIPER_BASE_L" />
-
-        <!-- FWS callouts ====================================================================================-->
-        <Sound WwiseData="true" WwiseEvent="5_330" NodeName="WIPER_BASE_L" />
-        <Sound WwiseData="true" WwiseEvent="10_330" NodeName="WIPER_BASE_L" />
-        <Sound WwiseData="true" WwiseEvent="20_330" NodeName="WIPER_BASE_L" />
-        <Sound WwiseData="true" WwiseEvent="30_330" NodeName="WIPER_BASE_L" />
-        <Sound WwiseData="true" WwiseEvent="40_330" NodeName="WIPER_BASE_L" />
-        <Sound WwiseData="true" WwiseEvent="50_330" NodeName="WIPER_BASE_L" />
-        <Sound WwiseData="true" WwiseEvent="60_330" NodeName="WIPER_BASE_L" />
-        <Sound WwiseData="true" WwiseEvent="70_330" NodeName="WIPER_BASE_L" />
-        <Sound WwiseData="true" WwiseEvent="80_330" NodeName="WIPER_BASE_L" />
-        <Sound WwiseData="true" WwiseEvent="90_330" NodeName="WIPER_BASE_L" />
-        <Sound WwiseData="true" WwiseEvent="100_330" NodeName="WIPER_BASE_L" />
-        <Sound WwiseData="true" WwiseEvent="200_330" NodeName="WIPER_BASE_L" />
-        <Sound WwiseData="true" WwiseEvent="300_330" NodeName="WIPER_BASE_L" />
-        <Sound WwiseData="true" WwiseEvent="400_330" NodeName="WIPER_BASE_L" />
-        <Sound WwiseData="true" WwiseEvent="500_330" NodeName="WIPER_BASE_L" />
-        <Sound WwiseData="true" WwiseEvent="1000_330" NodeName="WIPER_BASE_L" />
-        <Sound WwiseData="true" WwiseEvent="2000_330" NodeName="WIPER_BASE_L" />
-        <Sound WwiseData="true" WwiseEvent="new_2500" NodeName="WIPER_BASE_L" />
-        <Sound WwiseData="true" WwiseEvent="new_2_500" NodeName="WIPER_BASE_L" />
-        <Sound WwiseData="true" WwiseEvent="new_retard" NodeName="WIPER_BASE_L" />
-        <Sound WwiseData="true" WwiseEvent="aural_minimumnew" NodeName="WIPER_BASE_L" />
-        <Sound WwiseData="true" WwiseEvent="aural_100above" NodeName="WIPER_BASE_L" />
 
         <Sound WwiseData="true" WwiseEvent="aural_speed" NodeName="WIPER_BASE_L" />
         <Sound WwiseData="true" WwiseEvent="aural_bank_bank" NodeName="WIPER_BASE_L" />

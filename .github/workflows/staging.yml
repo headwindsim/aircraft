@@ -1,10 +1,11 @@
-name: staging
+name: Staging - FS2024
 on:
   push:
     tags:
-      - 'v*-alpha*'
-      - 'v*-beta*'
-      - 'v*-rc*'
+      - 'v2024*-alpha*'
+      - 'v2024*-beta*'
+      - 'v2024*-rc*'
+
 jobs:
   build-a339x:
     name: Build and publish A339X
@@ -19,9 +20,10 @@ jobs:
       BUILD_DIR_NAME: staging
       AIRCRAFT_PROJECT_PREFIX: a339x
       AIRCRAFT_VARIANT: a330-941
+      CDN_BUCKET_DESTINATION: addons/msfs2024/a339x/staging
     steps:
       - name: Maximize build space
-        uses: AdityaGarg8/remove-unwanted-software@v4.1
+        uses: AdityaGarg8/remove-unwanted-software@v5.1
         with:
           remove-android: 'true'
           remove-dotnet: 'true'
@@ -51,14 +53,11 @@ jobs:
           ./scripts/dev-env/run.sh ./scripts/setup.sh --clean
           sudo apt-get update
           sudo apt-get install -y rclone
-      - name: Copy Sources
-        run: |
-          ./scripts/dev-env/run.sh ./scripts/copy_a339x.sh
       - name: Build A339X Package
         run: |
-          ./scripts/dev-env/run.sh ./scripts/build_a339x.sh --no-tty -j 4
+          ./scripts/dev-env/run.sh ./scripts/build.sh -r "a339x" --no-tty -j 4
           docker system prune -af
-       name: Build Fragmenter modules
+      - name: Build Fragmenter modules
         run: |
           df -h
           node ./scripts/fragment-a339x.js
@@ -82,6 +81,5 @@ jobs:
         env:
           CLOUDFLARE_CDN_ZONE_ID: ${{ secrets.CLOUDFLARE_CDN_ZONE_ID }}
           CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
-          CDN_BUCKET_DESTINATION: addons/a339x/staging
         run: |
           ./scripts/cdn.sh ./build-a339x/out/build-modules $CDN_BUCKET_DESTINATION

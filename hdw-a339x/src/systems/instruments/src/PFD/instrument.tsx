@@ -9,8 +9,8 @@ import { FwcPublisher, RopRowOansPublisher } from '@flybywiresim/msfs-avionics-c
 import { FmsDataPublisher } from '../MsfsAvionicsCommon/providers/FmsDataPublisher';
 import { DmcPublisher } from '../MsfsAvionicsCommon/providers/DmcPublisher';
 import { ExtendedClockEventProvider } from '../MsfsAvionicsCommon/providers/ExtendedClockProvider';
-import { FcuBusProvider } from 'instruments/src/PFD/shared/FcuBusProvider';
-import { FgBusProvider } from 'instruments/src/PFD/shared/FgBusProvider';
+import { FcuBusProvider } from './shared/FcuBusProvider';
+import { FgBusProvider } from './shared/FgBusProvider';
 import { getDisplayIndex, PFDComponent } from './PFD';
 import { AdirsValueProvider } from '../MsfsAvionicsCommon/AdirsValueProvider';
 import { ArincValueProvider } from './shared/ArincValueProvider';
@@ -18,6 +18,7 @@ import { PFDSimvarPublisher, PFDSimvars } from './shared/PFDSimvarPublisher';
 import { A32NXFcuBusPublisher } from '@shared/publishers/A32NXFcuBusPublisher';
 import { A32NXElectricalSystemPublisher } from '@shared/publishers/A32NXElectricalSystemPublisher';
 import { A32NXFwcBusPublisher } from '@shared/publishers/A32NXFwcBusPublisher';
+import { A32NXTcasBusPublisher } from '@shared/publishers/A32NXTcasBusPublisher';
 import { PseudoDmc } from './PseudoDmc';
 
 import './style.scss';
@@ -57,6 +58,7 @@ class A32NX_PFD extends BaseInstrument {
   private readonly fwcBusPublisher = new A32NXFwcBusPublisher(this.bus);
   private readonly elecSystemPublisher = new A32NXElectricalSystemPublisher(this.bus);
   private readonly irBusPublisher = new IrBusPublisher(this.bus);
+  private readonly tcasBusPublisher = new A32NXTcasBusPublisher(this.bus);
 
   private readonly pseudoDmc = new PseudoDmc(this.bus, this);
 
@@ -86,6 +88,7 @@ class A32NX_PFD extends BaseInstrument {
     this.backplane.addPublisher('IrBus', this.irBusPublisher);
     this.backplane.addPublisher('ElectricalSystem', this.elecSystemPublisher);
     this.backplane.addPublisher('FwcBus', this.fwcBusPublisher);
+    this.backplane.addPublisher('TcasBus', this.tcasBusPublisher);
     this.backplane.addInstrument('PseudoDMC', this.pseudoDmc);
     this.backplane.addInstrument('ExtendedClock', this.extendedClockProvider);
   }

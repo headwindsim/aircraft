@@ -3,8 +3,8 @@
 //  SPDX-License-Identifier: GPL-3.0
 
 import { Atis, Metar, Taf, Telex, AircraftStatus } from '@flybywiresim/api-client';
-import { SayIntentions, BeyondATC } from '@headwindsimulations/api-client';
-import { ConfigWeatherMap, isMsfs2024, NXDataStore } from '@flybywiresim/fbw-sdk';
+import { SayIntentions } from '@headwindsimulations/api-client';
+import { ConfigAtisSource, ConfigMetarSource, ConfigWeatherMap, NXDataStore } from '@flybywiresim/fbw-sdk';
 import {
   AtsuStatusCodes,
   AtsuMessage,
@@ -16,6 +16,8 @@ import {
   AtisMessage,
   AtisType,
 } from '../../../common/src';
+import { BeyondATCConnector } from './BeyondATCConnector';
+import { SayIntentionsConnector } from './SayIntentionsConnector';
 
 /**
  * Defines the NXApi connector for the AOC system
@@ -26,6 +28,108 @@ export class NXApiConnector {
   private static connected: boolean = false;
 
   private static updateCounter: number = 0;
+
+  private static async receiveMetarFromSource(
+    icao: string,
+    source: ConfigMetarSource,
+    message: WeatherMessage,
+  ): Promise<AtsuStatusCodes> {
+    if (source === ConfigWeatherMap.BEYONDATC) {
+      const { metar } = await BeyondATCConnector.getMetar(icao);
+      const available = metar && metar !== 'no_airport_found';
+      message.Reports.push({ airport: icao, report: available ? metar : 'BEYONDATC METAR NOT AVAILABLE' });
+      return AtsuStatusCodes.Ok;
+    }
+
+    if (source === ConfigWeatherMap.SAI) {
+      return SayIntentionsConnector.receiveMetar(icao, message);
+    }
+
+    return Metar.get(icao, source)
+      .then((data) => {
+        let metar = data.metar;
+        if (!metar || metar === undefined || metar === '') {
+          metar = 'NO METAR AVAILABLE';
+        }
+
+        message.Reports.push({ airport: icao, report: metar });
+        return AtsuStatusCodes.Ok;
+      })
+      .catch(() => {
+        message.Reports.push({ airport: icao, report: 'NO METAR AVAILABLE' });
+        return AtsuStatusCodes.Ok;
+      });
+  }
+
+  private static async receiveAtisFromSource(
+    icao: string,
+    source: ConfigAtisSource,
+    type: AtisType,
+    message: AtisMessage,
+  ): Promise<AtsuStatusCodes> {
+    if (source === ConfigWeatherMap.BEYONDATC) {
+      const { atis } = await BeyondATCConnector.getAtis(icao);
+      message.Reports.push({ airport: icao, report: atis ? atis.toUpperCase() : 'BEYONDATC D-ATIS NOT AVAILABLE' });
+      return AtsuStatusCodes.Ok;
+    }
+
+    if (source === ConfigWeatherMap.SAI) {
+      return SayIntentionsConnector.receiveAtis(icao, message);
+    }
+
+    await Atis.get(icao, source)
+      .then((data) => {
+        let atis = undefined;
+
+        if (type === AtisType.Arrival) {
+          if ('arr' in data) {
+            atis = data.arr;
+          } else {
+            atis = data.combined;
+          }
+        } else if (type === AtisType.Departure) {
+          if ('dep' in data) {
+            atis = data.dep;
+          } else {
+            atis = data.combined;
+          }
+        } else if (type === AtisType.Enroute) {
+          if ('combined' in data) {
+            atis = data.combined;
+          } else if ('arr' in data) {
+            atis = data.arr;
+          }
+        }
+
+        if (!atis || atis === undefined) {
+          atis = 'D-ATIS NOT AVAILABLE';
+        }
+
+        message.Reports.push({ airport: icao, report: atis });
+      })
+      .catch(() => {
+        message.Reports.push({ airport: icao, report: 'D-ATIS NOT AVAILABLE' });
+      });
+
+    return AtsuStatusCodes.Ok;
+  }
+
+  /** FBW does not offer SayIntentions.AI as a TAF source, so this uses the Headwind API. */
+  private static async receiveSayIntentionsTaf(icao: string, message: WeatherMessage): Promise<AtsuStatusCodes> {
+    const key = NXDataStore.getLegacy('CONFIG_SAI_LOGON_KEY', '');
+    if (key === '') {
+      return AtsuStatusCodes.NoAcarsConnection;
+    }
+
+    try {
+      const taf = await SayIntentions.getTaf({ key, icao });
+      message.Reports.push({ airport: icao, report: taf || 'NO TAF AVAILABLE' });
+    } catch (_e) {
+      message.Reports.push({ airport: icao, report: 'NO TAF AVAILABLE' });
+    }
+
+    return AtsuStatusCodes.Ok;
+  }
 
   private static createAircraftStatus(): AircraftStatus | undefined {
     const lat = SimVar.GetSimVarValue('PLANE LATITUDE', 'degree latitude');
@@ -117,186 +221,38 @@ export class NXApiConnector {
   }
 
   public static async receiveMetar(icao: string, message: WeatherMessage): Promise<AtsuStatusCodes> {
-    const storedMetarSrc = NXDataStore.getLegacy('CONFIG_METAR_SRC', 'MSFS');
+    const storedMetarSrc = NXDataStore.getSetting('CONFIG_METAR_SRC').get();
 
-    switch (storedMetarSrc) {
-      case 'BATC':
-        return await BeyondATC.getMetar(icao)
-          .then((metar) => {
-            if (!metar || metar === undefined || metar === '' || metar === 'no_airport_found') {
-              metar = 'NO METAR AVAILABLE';
-            }
-            message.Reports.push({ airport: icao, report: metar });
-            return AtsuStatusCodes.Ok;
-          })
-          .catch(() => {
-            message.Reports.push({ airport: icao, report: 'NO METAR AVAILABLE' });
-            return AtsuStatusCodes.Ok;
-          });
-      case 'SAI':
-        let identifier = NXDataStore.getLegacy('CONFIG_SAI_LOGON_KEY', '');
-        if (!identifier || identifier === '') {
-          return AtsuStatusCodes.NoAcarsConnection;
-        }
-
-        const body = {
-          key: identifier,
-          icao: icao,
-        };
-
-        return await SayIntentions.getMetar(body)
-          .then((metar) => {
-            if (!metar || metar === undefined || metar === '') {
-              metar = 'NO METAR AVAILABLE';
-            }
-            message.Reports.push({ airport: icao, report: metar });
-            return AtsuStatusCodes.Ok;
-          })
-          .catch(() => {
-            message.Reports.push({ airport: icao, report: 'NO METAR AVAILABLE' });
-            return AtsuStatusCodes.Ok;
-          });
-      default:
-        return await Metar.get(icao, ConfigWeatherMap[storedMetarSrc])
-          .then((data) => {
-            let metar = data.metar;
-            if (!metar || metar === undefined || metar === '') {
-              metar = 'NO METAR AVAILABLE';
-            }
-
-            message.Reports.push({ airport: icao, report: metar });
-            return AtsuStatusCodes.Ok;
-          })
-          .catch(() => {
-            message.Reports.push({ airport: icao, report: 'NO METAR AVAILABLE' });
-            return AtsuStatusCodes.Ok;
-          });
-    }
+    return NXApiConnector.receiveMetarFromSource(icao, storedMetarSrc, message);
   }
 
   public static async receiveTaf(icao: string, message: WeatherMessage): Promise<AtsuStatusCodes> {
-    const storedTafSrc = NXDataStore.getLegacy('CONFIG_TAF_SRC', isMsfs2024() ? 'MSFS' : 'NOAA');
+    const storedTafSrc = NXDataStore.getSetting('CONFIG_TAF_SRC').get();
 
-    switch (storedTafSrc) {
-      case 'SAI':
-        let identifier = NXDataStore.getLegacy('CONFIG_SAI_LOGON_KEY', '');
-        if (!identifier || identifier === '') {
-          return AtsuStatusCodes.NoAcarsConnection;
+    if (storedTafSrc === ConfigWeatherMap.SAI) {
+      return NXApiConnector.receiveSayIntentionsTaf(icao, message);
+    }
+
+    return Taf.get(icao, storedTafSrc)
+      .then((data) => {
+        let taf = data.taf;
+        if (!taf || taf === undefined || taf === '') {
+          taf = 'NO TAF AVAILABLE';
         }
 
-        const body = {
-          key: identifier,
-          icao: icao,
-        };
-
-        return await SayIntentions.getTaf(body)
-          .then((taf) => {
-            if (!taf || taf === undefined || taf === '') {
-              taf = 'NO TAF AVAILABLE';
-            }
-            message.Reports.push({ airport: icao, report: taf });
-            return AtsuStatusCodes.Ok;
-          })
-          .catch(() => {
-            message.Reports.push({ airport: icao, report: 'NO TAF AVAILABLE' });
-            return AtsuStatusCodes.Ok;
-          });
-      default:
-        return Taf.get(icao, ConfigWeatherMap[storedTafSrc])
-          .then((data) => {
-            let taf = data.taf;
-            if (!taf || taf === undefined || taf === '') {
-              taf = 'NO TAF AVAILABLE';
-            }
-
-            message.Reports.push({ airport: icao, report: taf });
-            return AtsuStatusCodes.Ok;
-          })
-          .catch(() => {
-            message.Reports.push({ airport: icao, report: 'NO TAF AVAILABLE' });
-            return AtsuStatusCodes.Ok;
-          });
-    }
+        message.Reports.push({ airport: icao, report: taf });
+        return AtsuStatusCodes.Ok;
+      })
+      .catch(() => {
+        message.Reports.push({ airport: icao, report: 'NO TAF AVAILABLE' });
+        return AtsuStatusCodes.Ok;
+      });
   }
 
   public static async receiveAtis(icao: string, type: AtisType, message: AtisMessage): Promise<AtsuStatusCodes> {
-    const storedAtisSrc = NXDataStore.getLegacy('CONFIG_ATIS_SRC', 'FAA');
+    const storedAtisSrc = NXDataStore.getSetting('CONFIG_ATIS_SRC');
 
-    switch (storedAtisSrc) {
-      case 'BATC':
-        return await BeyondATC.getAtis(icao)
-          .then((atis) => {
-            if (!atis || atis === undefined || atis === '') {
-              atis = 'D-ATIS NOT AVAILABLE';
-            }
-            message.Reports.push({ airport: icao, report: atis.toUpperCase() });
-            return AtsuStatusCodes.Ok;
-          })
-          .catch(() => {
-            message.Reports.push({ airport: icao, report: 'D-ATIS NOT AVAILABLE' });
-            return AtsuStatusCodes.Ok;
-          });
-      case 'SAI':
-        let identifier = NXDataStore.getLegacy('CONFIG_SAI_LOGON_KEY', '');
-        if (!identifier || identifier === '') {
-          return AtsuStatusCodes.NoAcarsConnection;
-        }
-
-        const body = {
-          key: identifier,
-          icao: icao,
-        };
-
-        return await SayIntentions.getAtis(body)
-          .then((atis) => {
-            if (!atis || atis === undefined || atis === '') {
-              atis = 'D-ATIS NOT AVAILABLE';
-            }
-            message.Reports.push({ airport: icao, report: atis });
-            return AtsuStatusCodes.Ok;
-          })
-          .catch(() => {
-            message.Reports.push({ airport: icao, report: 'D-ATIS NOT AVAILABLE' });
-            return AtsuStatusCodes.Ok;
-          });
-      default:
-        await Atis.get(icao, ConfigWeatherMap[storedAtisSrc])
-          .then((data) => {
-            let atis = undefined;
-
-            if (type === AtisType.Arrival) {
-              if ('arr' in data) {
-                atis = data.arr;
-              } else {
-                atis = data.combined;
-              }
-            } else if (type === AtisType.Departure) {
-              if ('dep' in data) {
-                atis = data.dep;
-              } else {
-                atis = data.combined;
-              }
-            } else if (type === AtisType.Enroute) {
-              if ('combined' in data) {
-                atis = data.combined;
-              } else if ('arr' in data) {
-                atis = data.arr;
-              }
-            }
-
-            if (!atis || atis === undefined) {
-              atis = 'D-ATIS NOT AVAILABLE';
-            }
-
-            message.Reports.push({ airport: icao, report: atis });
-          })
-          .catch(() => {
-            message.Reports.push({ airport: icao, report: 'D-ATIS NOT AVAILABLE' });
-          });
-        break;
-    }
-
-    return AtsuStatusCodes.Ok;
+    return NXApiConnector.receiveAtisFromSource(icao, storedAtisSrc.get(), type, message);
   }
 
   public static async poll(): Promise<[AtsuStatusCodes, AtsuMessage[]]> {

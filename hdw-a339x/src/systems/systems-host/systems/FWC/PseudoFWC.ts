@@ -1,5 +1,4 @@
-// @ts-strict-ignore
-// Copyright (c) 2021-2025 FlyByWire Simulations
+// Copyright (c) 2021-2026 FlyByWire Simulations
 //
 // SPDX-License-Identifier: GPL-3.0
 
@@ -44,9 +43,12 @@ import { A32NXAdrBusEvents } from '../../../shared/src/publishers/A32NXAdrBusPub
 import { A32NXDisplayManagementEvents } from '../../../shared/src/publishers/A32NXDisplayManagementPublisher';
 import { A32NXElectricalSystemEvents } from '../../../shared/src/publishers/A32NXElectricalSystemPublisher';
 import { A32NXFcuBusEvents } from '../../../shared/src/publishers/A32NXFcuBusPublisher';
-import { FwsSoundManager } from 'systems-host/systems/FWC/FwsSoundManager';
-import { PseudoFwcSimvars } from 'instruments/src/MsfsAvionicsCommon/providers/PseudoFwcPublisher';
+import { FwsSoundManager } from './FwsSoundManager';
+// FIXME should not import from instruments
+import { PseudoFwcSimvars } from '../../../instruments/src/MsfsAvionicsCommon/providers/PseudoFwcPublisher';
 import { A339XEcpBusEvents } from '@shared/publishers/A339XEcpBusPublisher';
+import { A330X_DEFAULT_RADIO_AUTO_CALL_OUTS } from '@shared/AutoCallOuts';
+import { FwsAutoCallouts } from './FwsAutoCallouts';
 
 export function xor(a: boolean, b: boolean): boolean {
   return !!((a ? 1 : 0) ^ (b ? 1 : 0));
@@ -68,7 +70,7 @@ interface EWDMessageItem {
   /** Can be a code directly, or an array of indices in `codesToReturn`, with no meaning no code. */
   whichCodeToReturn: () => (number | null)[] | string;
   codesToReturn: string[];
-  // FIXME remove... this is not an actual thing
+  /** FIXME remove... this is not an actual thing */
   memoInhibit?: () => boolean;
   /** The side of the display to show the message on  */
   side: 'LEFT' | 'RIGHT';
@@ -107,6 +109,8 @@ enum FwcAuralWarning {
   CavalryCharge,
   TripleClick,
   CChord,
+  HundredAbove,
+  Minimum,
 }
 
 enum TransponderState {
@@ -126,6 +130,11 @@ enum EngineState {
   Shutting = 4,
 }
 
+type PlugRow = '01' | '02' | '03' | '04' | '05' | '06' | '07' | '08' | '09' | '10' | '11' | '12' | '13' | '14' | '15';
+type PlugColumn = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'J' | 'K';
+type PlugPin = `${PlugRow}${PlugColumn}`;
+type Plug<TPin extends PlugPin> = Record<TPin, boolean>;
+
 export class PseudoFWC {
   private readonly sub = this.bus.getSubscriber<
     A32NXAdrBusEvents &
@@ -138,16 +147,11 @@ export class PseudoFWC {
       StallWarningEvents
   >();
 
-  private readonly fwsUpdateThrottler = new UpdateThrottler(125); // has to be > 100 due to pulse nodes
+  private readonly fwsSoundUpdateThrottler = new UpdateThrottler(100);
 
-  private keyEventManager: KeyEventManager;
+  private readonly fwsUpdateThrottler = new UpdateThrottler(240); // has to be > 100 due to pulse nodes
 
-  private readonly startupCompleted = Subject.create(false);
-
-  public readonly soundManager = new FwsSoundManager(this.bus, this.startupCompleted);
-
-  /** Time to inhibit master warnings and cautions during startup in ms */
-  private static readonly FWC_STARTUP_TIME = 5000;
+  private keyEventManager?: KeyEventManager;
 
   /** Time to inhibit SCs after one is trigger in ms */
   private static readonly AURAL_SC_INHIBIT_TIME = 2000;
@@ -185,13 +189,14 @@ export class PseudoFWC {
   public readonly apDiscInputBuffer = new NXLogicMemoryNode(false);
 
   /* PSEUDO FWC VARIABLES */
-  private readonly startupTimer = new DebounceTimer();
 
   private readonly allCurrentFailures: string[] = [];
 
   private readonly failuresLeft: string[] = [];
 
   private readonly failuresRight: string[] = [];
+
+  private readonly specialCodes: string[] = [];
 
   private recallFailures: string[] = [];
 
@@ -232,7 +237,7 @@ export class PseudoFWC {
 
   private nonCancellableWarningCount = 0;
 
-  private readonly stallWarning = Subject.create(false);
+  public readonly stallWarning = Subject.create(false);
 
   /** If one of the ADR's CAS is above V1 - 4kts, confirm for 0.3s */
   public readonly v1SpeedConfirmNode = new NXLogicConfirmNode(0.3);
@@ -273,13 +278,23 @@ export class PseudoFWC {
   private oneIrsInAlign = false;
   private navMode = false;
 
+  /* Plugs */
+  private readonly ltp: Plug<'07C'> = { '07C': false };
+
+  private readonly rtp: Plug<'07E'> = { '07E': false };
+
   /* SDAC */
   private readonly sdac00100Word = Arinc429Register.empty();
+
+  private readonly sdac00101Word = Arinc429Register.empty();
 
   private readonly sdac00200Word = Arinc429Register.empty();
 
   private readonly sdac00201Word = Arinc429Register.empty();
   private readonly sdac00210Word = Arinc429Register.empty();
+  private readonly sdac00211Word = Arinc429Register.empty();
+
+  private readonly sdac00300Word = Arinc429Register.empty();
 
   private readonly sdac00401Word = Arinc429Register.empty();
   private readonly sdac00410Word = Arinc429Register.empty();
@@ -640,21 +655,41 @@ export class PseudoFWC {
   private readonly fcu2DiscreteWord2 = Arinc429LocalVarConsumerSubject.create(this.sub.on('a32nx_fcu_discrete_word_2'));
   private readonly fcuSelectedAlt = Arinc429LocalVarConsumerSubject.create(this.sub.on('a32nx_fcu_selected_altitude'));
 
+  private readonly fac12FaultWarning = Subject.create(false);
+
+  private readonly fac1FaultWarning = Subject.create(false);
+
+  private readonly fac2FaultWarning = Subject.create(false);
+
   private readonly fcu12Fault = Subject.create(false);
+
   private readonly fcu1Fault = Subject.create(false);
+
   private readonly fcu2Fault = Subject.create(false);
 
   /* 24 - ELECTRICAL */
 
-  private readonly ac1BusPowered = ConsumerSubject.create(this.sub.on('a32nx_elec_ac_1_bus_is_powered'), false);
+  private readonly ratOutMemo = Subject.create(false);
 
-  private readonly ac2BusPowered = ConsumerSubject.create(this.sub.on('a32nx_elec_ac_2_bus_is_powered'), false);
+  private readonly emerGenMemo = Subject.create(false);
 
-  private readonly acESSBusPowered = ConsumerSubject.create(this.sub.on('a32nx_elec_ac_ess_bus_is_powered'), false);
+  private readonly ratFaultWarning = Subject.create(false);
 
-  private readonly dcESSBusPowered = ConsumerSubject.create(this.sub.on('a32nx_elec_dc_ess_bus_is_powered'), false);
+  private readonly elecEmergency = Subject.create(false);
 
-  private readonly dc2BusPowered = ConsumerSubject.create(this.sub.on('a32nx_elec_dc_2_bus_is_powered'), false);
+  private readonly elecEmerConfigWarning = Subject.create(false);
+
+  private readonly elecEmerBusTieOffGen1ResetMemoryNode = new NXLogicMemoryNode(false);
+
+  private readonly elecEmerBusTieOffGen2ResetMemoryNode = new NXLogicMemoryNode(false);
+
+  private readonly elecEmerGenReset = Subject.create(false);
+
+  private readonly elecEmerGen1ResetMemoryNode = new NXLogicMemoryNode(false);
+
+  private readonly elecEmerGen2ResetMemoryNode = new NXLogicMemoryNode(false);
+
+  private readonly elecEmerGen12Reset = Subject.create(false);
 
   private readonly gen1Inop = Subject.create(false);
 
@@ -729,6 +764,10 @@ export class PseudoFWC {
   private readonly bat1Off = Subject.create(false);
 
   private readonly bat2Off = Subject.create(false);
+
+  private readonly emerGen1LinePbOn = RegisteredSimVar.createBoolean('L:A32NX_OVHD_EMER_ELEC_GEN_1_LINE_PB_IS_ON');
+
+  private readonly emerGen1LineOffWarning = Subject.create(false);
 
   private readonly gen1NotOperating = Subject.create(false);
 
@@ -994,17 +1033,25 @@ export class PseudoFWC {
 
   private readonly ptuAuto = Subject.create(false);
 
-  private readonly ratDeployed = Subject.create(0);
-
   private readonly yellowLP = Subject.create(false);
 
   private readonly yellowRvrOvht = Subject.create(false);
 
   private readonly yepumpPBisAuto = Subject.create(false);
 
+  private readonly blueSysAbnormalLowPressure = Subject.create(false);
+
+  private readonly yellowSysAbnormalLowPressure = Subject.create(false);
+
+  private readonly greenSysAbnormalLowPressure = Subject.create(false);
+
+  private readonly twoHydraulicsOut = Subject.create(false);
+
   /* 31 - FWS */
 
-  private readonly fwcFlightPhase = Subject.create(-1);
+  public readonly fwcFlightPhase = Subject.create(-1);
+
+  private readonly flightPhase12310 = Subject.create(false);
 
   private readonly flightPhase126 = Subject.create(false);
 
@@ -1024,9 +1071,11 @@ export class PseudoFWC {
 
   private readonly flightPhase345 = Subject.create(false);
 
-  private readonly flightPhase567 = Subject.create(false);
+  private readonly flightPhase56 = Subject.create(false);
 
-  private readonly flightPhase67 = Subject.create(false);
+  public readonly flightPhase567 = Subject.create(false);
+
+  public readonly flightPhase67 = Subject.create(false);
 
   private readonly flightPhase678 = Subject.create(false);
 
@@ -1049,13 +1098,17 @@ export class PseudoFWC {
 
   private readonly toConfigNormalConf = new NXLogicConfirmNode(0.3, false);
 
-  private readonly flightPhase2PulseNode = new NXLogicPulseNode();
+  public readonly flightPhase2PulseNode = new NXLogicPulseNode();
 
-  private readonly flightPhase3PulseNode = new NXLogicPulseNode();
+  public readonly flightPhase3PulseNode = new NXLogicPulseNode();
 
-  private readonly flightPhase7PulseNode = new NXLogicPulseNode();
+  public readonly flightPhase4PulseNode = new NXLogicPulseNode();
 
-  private readonly flightPhase9PulseNode = new NXLogicPulseNode();
+  public readonly flightPhase8PulseNode = new NXLogicPulseNode();
+
+  public readonly flightPhase7PulseNode = new NXLogicPulseNode();
+
+  public readonly flightPhase9PulseNode = new NXLogicPulseNode();
 
   private readonly flightPhase6For60Seconds = new NXLogicConfirmNode(60, true);
 
@@ -1123,7 +1176,7 @@ export class PseudoFWC {
 
   /* LANDING GEAR AND LIGHTS */
 
-  private readonly aircraftOnGround = Subject.create(false);
+  public readonly aircraftOnGround = Subject.create(false);
 
   private readonly antiSkidOffPhase2Confirm = new NXLogicConfirmNode(60);
 
@@ -1152,6 +1205,8 @@ export class PseudoFWC {
   private readonly lgciu1FaultWarning = Subject.create(false);
 
   private readonly lgciu2FaultWarning = Subject.create(false);
+
+  private readonly lgciu12FaultWarning = Subject.create(false);
 
   private readonly lgciu1DiscreteWord1 = Arinc429Register.empty();
 
@@ -1187,7 +1242,7 @@ export class PseudoFWC {
 
   private readonly gearLeverSelectDownPhase67PulseNode = new NXLogicPulseNode();
 
-  private readonly gearNotDownlockedMemoryNode = new NXLogicMemoryNode(true);
+  private readonly gearNotDownlockedRecycleMemoryNode = new NXLogicMemoryNode(true);
 
   private readonly lgNotDown = Subject.create(false);
 
@@ -1198,6 +1253,36 @@ export class PseudoFWC {
   private readonly lgNotDownPulse1 = new NXLogicPulseNode();
 
   private readonly lgNotDownPulse2 = new NXLogicPulseNode();
+
+  private readonly lhLgNotLocked = RegisteredSimVar.createBoolean('L:A32NX_LGCIU_1_LEFT_GEAR_UNLOCKED');
+
+  private readonly rhLgNotLocked = RegisteredSimVar.createBoolean('L:A32NX_LGCIU_1_RIGHT_GEAR_UNLOCKED');
+
+  private readonly noseLgNotLocked = RegisteredSimVar.createBoolean('L:A32NX_LGCIU_1_NOSE_GEAR_UNLOCKED');
+
+  private readonly lgNotLocked = Subject.create(false);
+
+  private readonly gearNotLockUpAndNotSelectDown = Subject.create(false);
+
+  private readonly gearNotLockUpAndNotSelectDownFor30Seconds = new NXLogicConfirmNode(30, true);
+
+  private readonly gearLockedUp = Subject.create(false);
+
+  private readonly gearLockedUpFor5Seconds = new NXLogicConfirmNode(5, true);
+
+  private readonly lgNotUplockedMemoryNode = new NXLogicMemoryNode(false);
+
+  private readonly lgNotUplocked = Subject.create(false);
+
+  private readonly gearNotUplockedWarning = Subject.create(false);
+
+  private readonly gearLeverSelectUpPhase56PulseNode = new NXLogicPulseNode();
+
+  private readonly gearNotUplockedRecycleMemoryNode = new NXLogicMemoryNode(true);
+
+  private readonly lgDownlockedFor10Seconds = new NXLogicConfirmNode(10, true);
+
+  private readonly lgDoorNotClosed = Subject.create(false);
 
   private readonly lgciu1OnGroundDisagreeConf = new NXLogicConfirmNode(1, true);
 
@@ -1252,6 +1337,8 @@ export class PseudoFWC {
 
   private readonly adr3Cas = Arinc429LocalVarConsumerSubject.create(this.sub.on('a32nx_adr_computed_airspeed_3'));
 
+  private readonly adr123CasAbove250Kts = Subject.create(false);
+
   private readonly computedAirSpeedToNearest2 = this.adr1Cas.map((it) => Math.round(it.value / 2) * 2);
 
   private readonly adr1CorrectedAltLeft = Arinc429LocalVarConsumerSubject.create(
@@ -1304,13 +1391,16 @@ export class PseudoFWC {
 
   /** ENGINE AND THROTTLE */
 
-  private readonly engine1Master = ConsumerSubject.create(this.sub.on('engine1Master'), 0);
+  public readonly engine1Master = ConsumerSubject.create(this.sub.on('engine1Master'), false);
 
-  private readonly engine2Master = ConsumerSubject.create(this.sub.on('engine2Master'), 0);
+  public readonly engine2Master = ConsumerSubject.create(this.sub.on('engine2Master'), false);
 
   private readonly engine1State = Subject.create(EngineState.Off);
 
   private readonly engine2State = Subject.create(EngineState.Off);
+
+  public readonly engine1NotRunning = Subject.create(false);
+  public readonly engine2NotRunning = Subject.create(false);
 
   private readonly N1Eng1 = Subject.create(0);
 
@@ -1343,11 +1433,25 @@ export class PseudoFWC {
 
   // FIXME ECU should provide this in a discrete word, and calculate based on f(OAT)
   // this is absolute min at low temperatures
-  private readonly engine1N2Sup = MappedSubject.create(([n2]) => n2 >= (100 * 10630) / 16645, this.N2Eng1);
+  private readonly engine1CoreAtOrAboveMinIdle = MappedSubject.create(
+    ([n2]) => n2 >= (100 * 10630) / 16645,
+    this.N2Eng1,
+  );
 
-  private readonly engine2N2Sup = MappedSubject.create(([n2]) => n2 >= (100 * 10630) / 16645, this.N2Eng2);
+  private readonly engine2CoreAtOrAboveMinIdle = MappedSubject.create(
+    ([n2]) => n2 >= (100 * 10630) / 16645,
+    this.N2Eng2,
+  );
 
   private engine1Or2Running = false;
+
+  private readonly engine1Or2RunningFor1Second = new NXLogicConfirmNode(1, true);
+
+  private readonly engine1And2NotRunningInAirFor5Seconds = new NXLogicConfirmNode(5, true);
+
+  private readonly engine1RunningOrNotFlightPhase12910For1Second = new NXLogicConfirmNode(1, true);
+
+  private readonly engine2RunningOrNotFlightPhase12910For1Second = new NXLogicConfirmNode(1, true);
 
   private readonly engDualFault = Subject.create(false);
 
@@ -1357,8 +1461,6 @@ export class PseudoFWC {
 
   private readonly emergencyElectricGeneratorPotential = Subject.create(0);
 
-  private readonly emergencyGeneratorOn = this.emergencyElectricGeneratorPotential.map((it) => it > 0);
-
   private readonly apuMasterSwitch = Subject.create(0);
 
   private readonly apuAvail = Subject.create(0);
@@ -1366,9 +1468,9 @@ export class PseudoFWC {
   /** @deprecated use radioHeight vars */
   private readonly radioAlt = Subject.create(0);
 
-  private readonly radioHeight1 = Arinc429Register.empty();
+  public readonly radioHeight1 = Arinc429Register.empty();
 
-  private readonly radioHeight2 = Arinc429Register.empty();
+  public readonly radioHeight2 = Arinc429Register.empty();
 
   private readonly fac1Failed = Subject.create(0);
 
@@ -1394,9 +1496,9 @@ export class PseudoFWC {
 
   private readonly eng2AntiIce = Subject.create(false);
 
-  private readonly thr1TLA = Subject.create(0);
+  public readonly thr1TLA = Subject.create(0);
 
-  private readonly thr2TLA = Subject.create(0);
+  public readonly thr2TLA = Subject.create(0);
 
   private readonly thr1TLAMCT = Subject.create(false);
 
@@ -1410,13 +1512,13 @@ export class PseudoFWC {
 
   private readonly thr2TLABetweenCLAndMCT = Subject.create(false);
 
-  private readonly allThrTLAIdle = Subject.create(false);
+  public readonly allThrTLAIdle = Subject.create(false);
 
-  private readonly thr1TLAReverse = Subject.create(false);
+  public readonly thr1TLAReverse = Subject.create(false);
 
-  private readonly thr2TLAReverse = Subject.create(false);
+  public readonly thr2TLAReverse = Subject.create(false);
 
-  private readonly allThrTLAReverse = Subject.create(false);
+  public readonly allThrTLAReverse = Subject.create(false);
 
   private readonly engine1ValueSwitch = ConsumerValue.create(null, false);
 
@@ -1424,7 +1526,7 @@ export class PseudoFWC {
 
   private readonly autoThrustStatus = Subject.create(0);
 
-  private readonly atsDiscreteWord = Arinc429Register.empty();
+  public readonly atsDiscreteWord = Arinc429Register.empty();
 
   private readonly ecu1StatusWord3Var = RegisteredSimVar.create<number>(
     'L:A32NX_ECU_1_STATUS_WORD_3',
@@ -1577,6 +1679,10 @@ export class PseudoFWC {
 
   private readonly strobeLightsOn = Subject.create(0);
 
+  private readonly ra1Fault = Subject.create(false);
+
+  private readonly ra2Fault = Subject.create(false);
+
   private readonly tcasFault = Subject.create(false);
 
   private readonly tcasSensitivity = Subject.create(0);
@@ -1613,13 +1719,23 @@ export class PseudoFWC {
 
   private readonly trueNorthRef = Subject.create(false);
 
-  /* SETTINGS */
+  public readonly glideSlopeDeviation = RegisteredSimVar.create(
+    'L:A32NX_RADIO_RECEIVER_GS_DEVIATION',
+    SimVarValueType.Number,
+  );
 
+  public readonly glideSlopeValid = RegisteredSimVar.createBoolean('L:A32NX_RADIO_RECEIVER_GS_IS_VALID');
+
+  /* SETTINGS */
   private readonly configPortableDevices = Subject.create(false);
+
+  /** RA & Minimums callouts */
+  private readonly autoCallouts: FwsAutoCallouts;
 
   constructor(
     private readonly bus: EventBus,
-    private readonly instrument: BaseInstrument,
+    private readonly soundManager: FwsSoundManager,
+    private readonly startupCompleted: Subscribable<boolean>,
   ) {
     for (const [key, item] of Object.entries(this.ewdMessageFailures)) {
       item.simVarIsActive.sub((v) => {
@@ -1658,6 +1774,7 @@ export class PseudoFWC {
     }, true);
 
     SimVar.SetSimVarValue('L:A32NX_STATUS_LEFT_LINE_8', 'string', '000000001');
+    this.autoCallouts = new FwsAutoCallouts(this);
   }
 
   init(): void {
@@ -1683,7 +1800,7 @@ export class PseudoFWC {
     });
 
     this.toConfigMemoNormal.sub((normal) => SimVar.SetSimVarValue('L:A32NX_TO_CONFIG_NORMAL', 'bool', normal));
-    this.fwcFlightPhase.sub(() => this.flightPhaseEndedPulseNode.write(true, 0));
+    this.fwcFlightPhase.sub(() => this.flightPhaseEndedPulseNode.write(true));
 
     this.auralCrcOutput.sub((crc) => this.soundManager.handleSoundCondition('continuousRepetitiveChime', crc), true);
 
@@ -1753,29 +1870,122 @@ export class PseudoFWC {
       PseudoFWC.AURAL_SC_INHIBIT_TIME,
     );
 
-    this.acESSBusPowered.sub((v) => {
+    // Radio altimeter callouts
+    NXDataStore.getAndSubscribeLegacy(
+      'CONFIG_A330X_FWC_RADIO_AUTO_CALL_OUT_PINS',
+      (k, v) => k === 'CONFIG_A330X_FWC_RADIO_AUTO_CALL_OUT_PINS' && (this.autoCallouts.autoCallOutPins = Number(v)),
+      A330X_DEFAULT_RADIO_AUTO_CALL_OUTS.toString(),
+    );
+    this.autoCallouts.twoThousandFiveHundredAudio.sub((v) => {
+      this.soundManager.handleSoundCondition('alt_2500', v);
+    });
+    this.autoCallouts.twentyFiveHundredAudio.sub((v) => {
+      this.soundManager.handleSoundCondition('alt_2500b', v);
+    });
+    this.autoCallouts.twoThousandAudio.sub((v) => {
+      this.soundManager.handleSoundCondition('alt_2000', v);
+    });
+    this.autoCallouts.oneThousandAudio.sub((v) => {
+      this.soundManager.handleSoundCondition('alt_1000', v);
+    });
+    this.autoCallouts.fiveHundredAudio.sub((v) => {
+      this.soundManager.handleSoundCondition('alt_500', v);
+    });
+    this.autoCallouts.fourHundredAudio.sub((v) => {
+      this.soundManager.handleSoundCondition('alt_400', v);
+    });
+    this.autoCallouts.threeHundredAudio.sub((v) => {
+      this.soundManager.handleSoundCondition('alt_300', v);
+    });
+    this.autoCallouts.twoHundredAudio.sub((v) => {
+      this.soundManager.handleSoundCondition('alt_200', v);
+    });
+    this.autoCallouts.oneHundredAudio.sub((v) => {
+      this.soundManager.handleSoundCondition('alt_100', v);
+    });
+    this.autoCallouts.ninetyAudio.sub((v) => {
+      this.soundManager.handleSoundCondition('alt_90', v);
+    });
+    this.autoCallouts.eightyAudio.sub((v) => {
+      this.soundManager.handleSoundCondition('alt_80', v);
+    });
+    this.autoCallouts.seventyAudio.sub((v) => {
+      this.soundManager.handleSoundCondition('alt_70', v);
+    });
+    this.autoCallouts.sixtyAudio.sub((v) => {
+      this.soundManager.handleSoundCondition('alt_60', v);
+    });
+    this.autoCallouts.fiftyAudio.sub((v) => {
+      this.soundManager.handleSoundCondition('alt_50', v);
+    });
+    this.autoCallouts.fortyAudio.sub((v) => {
+      this.soundManager.handleSoundCondition('alt_40', v);
+    });
+    this.autoCallouts.thirtyAudio.sub((v) => {
+      this.soundManager.handleSoundCondition('alt_30', v);
+    });
+    this.autoCallouts.twentyAudio.sub((v) => {
+      this.soundManager.handleSoundCondition('alt_20', v);
+    });
+
+    this.autoCallouts.twentyRetardAudio.sub((v) => {
       if (v) {
-        this.startupTimer.schedule(() => {
-          this.startupCompleted.set(true);
-          console.log('PseudoFWC startup completed.');
-        }, PseudoFWC.FWC_STARTUP_TIME);
-      } else {
-        this.startupTimer.clear();
-        this.startupCompleted.set(false);
-        console.log('PseudoFWC shut down.');
+        this.soundManager.enqueueSound('alt_twenty_retard'); //FIXME This should all be in a single audio sample.
+        this.soundManager.enqueueSound('retard');
       }
+    });
+
+    this.autoCallouts.tenAudio.sub((v) => {
+      this.soundManager.handleSoundCondition('alt_10', v);
+    });
+
+    this.autoCallouts.tenRetardAudio.sub((v) => {
+      if (v) {
+        this.soundManager.enqueueSound('alt_ten_retard'); //FIXME This should all be in a single audio sample.
+        this.soundManager.enqueueSound('retard');
+      }
+    });
+
+    this.autoCallouts.retardAudio.sub((v) => {
+      this.soundManager.handleSoundCondition('retard_continuous', v);
+    });
+
+    this.autoCallouts.fiveAudio.sub((v) => {
+      this.soundManager.handleSoundCondition('alt_5', v);
+    });
+
+    this.autoCallouts.hundredAboveAudio.sub((v) => {
+      if (!v) {
+        this.soundManager.hundredAboveEmitted = false;
+      }
+      this.soundManager.handleSoundCondition('hundred_above', v);
+    });
+
+    this.autoCallouts.minimumAudio.sub((v) => {
+      if (!v) {
+        this.soundManager.minimumEmitted = false;
+      }
+      this.soundManager.handleSoundCondition('minimums', v);
     });
   }
 
-  private registerKeyEvents() {
-    this.keyEventManager.interceptKey('A32NX.AUTO_THROTTLE_DISCONNECT', true);
-    this.keyEventManager.interceptKey('A32NX.FCU_AP_DISCONNECT_PUSH', true);
-    this.keyEventManager.interceptKey('A32NX.AUTOPILOT_DISENGAGE', false); // internal event, for FWS only
-    this.keyEventManager.interceptKey('AUTOPILOT_OFF', true);
-    this.keyEventManager.interceptKey('AUTO_THROTTLE_ARM', true);
+  public getMinimumEmitted() {
+    return this.soundManager.minimumEmitted;
   }
 
-  mapOrder(array): [] {
+  public getHundredAboveEmitted() {
+    return this.soundManager.hundredAboveEmitted;
+  }
+
+  private registerKeyEvents() {
+    this.keyEventManager!.interceptKey('A32NX.AUTO_THROTTLE_DISCONNECT', true);
+    this.keyEventManager!.interceptKey('A32NX.FCU_AP_DISCONNECT_PUSH', true);
+    this.keyEventManager!.interceptKey('A32NX.AUTOPILOT_DISENGAGE', false); // internal event, for FWS only
+    this.keyEventManager!.interceptKey('AUTOPILOT_OFF', true);
+    this.keyEventManager!.interceptKey('AUTO_THROTTLE_ARM', true);
+  }
+
+  mapOrder(array: string[]): string[] {
     array.sort((a, b) => (EwdMessageCodeOrder.get(a) ?? Infinity) - (EwdMessageCodeOrder.get(b) ?? Infinity));
     return array;
   }
@@ -1819,68 +2029,100 @@ export class PseudoFWC {
     const warningButtons = this.ecpWarningButtonStatus.get();
 
     this.ecpClearPulseUp = this.ecpClearPulseTrigger.write(
-      this.ecpClear1Pulse.write(warningButtons.bitValue(11), deltaTime) ||
-        this.ecpClear2Pulse.write(warningButtons.bitValue(16), deltaTime) ||
-        this.ecpClearWirePulse.write(this.ecpClearButtonHardwired.get(), deltaTime),
+      this.ecpClear1Pulse.write(warningButtons.bitValue(11)) ||
+        this.ecpClear2Pulse.write(warningButtons.bitValue(16)) ||
+        this.ecpClearWirePulse.write(this.ecpClearButtonHardwired.get()),
       deltaTime,
     );
 
     this.ecpRecallPulseUp = this.ecpRecallPulseUpTrigger.write(
-      this.ecpRecallBusPulseUp.write(warningButtons.bitValue(14), deltaTime) ||
-        this.ecpRecallWirePulseUp.write(this.ecpRecallButtonHardwired.get(), deltaTime),
+      this.ecpRecallBusPulseUp.write(warningButtons.bitValue(14)) ||
+        this.ecpRecallWirePulseUp.write(this.ecpRecallButtonHardwired.get()),
       deltaTime,
     );
     this.ecpRecallPulseDown =
       this.ecpRecallPulseDownTrigger.write(
-        this.ecpRecallBusPulseDown.write(warningButtons.bitValue(14), deltaTime) ||
-          this.ecpRecallWirePulseDown.write(this.ecpRecallButtonHardwired.get(), deltaTime),
+        this.ecpRecallBusPulseDown.write(warningButtons.bitValue(14)) ||
+          this.ecpRecallWirePulseDown.write(this.ecpRecallButtonHardwired.get()),
         deltaTime,
       ) && !warningButtons.isFailureWarning();
     this.ecpRecallLevel = warningButtons.bitValue(14) || this.ecpRecallButtonHardwired.get();
 
     this.ecpStatusPulseUp = this.ecpStatusPulseUpTrigger.write(
-      this.ecpStatusBusPulseUp.write(warningButtons.bitValue(13), deltaTime) ||
-        this.ecpStatusWirePulseUp.write(this.ecpStatusButtonHardwired.get(), deltaTime),
+      this.ecpStatusBusPulseUp.write(warningButtons.bitValue(13)) ||
+        this.ecpStatusWirePulseUp.write(this.ecpStatusButtonHardwired.get()),
       deltaTime,
     );
     this.ecpStatusPulseDown =
       this.ecpStatusPulseDownTrigger.write(
-        this.ecpStatusBusPulseDown.write(warningButtons.bitValue(13), deltaTime) ||
-          this.ecpStatusWirePulseDown.write(this.ecpStatusButtonHardwired.get(), deltaTime),
+        this.ecpStatusBusPulseDown.write(warningButtons.bitValue(13)) ||
+          this.ecpStatusWirePulseDown.write(this.ecpStatusButtonHardwired.get()),
         deltaTime,
       ) && !warningButtons.isFailureWarning();
     this.ecpStatusLevel = warningButtons.bitValue(13) || this.ecpStatusButtonHardwired.get();
 
     this.ecpEmergencyCancelPulseUp = this.ecpEmergencyCancelPulseUpTrigger.write(
-      this.ecpEmergencyCancelBusPulseUp.write(warningButtons.bitValue(17), deltaTime) ||
-        this.ecpEmergencyCancelWirePulseUp.write(this.ecpEmergencyCancelButtonHardwired.get(), deltaTime),
+      this.ecpEmergencyCancelBusPulseUp.write(warningButtons.bitValue(17)) ||
+        this.ecpEmergencyCancelWirePulseUp.write(this.ecpEmergencyCancelButtonHardwired.get()),
       deltaTime,
     );
     this.ecpEmergencyCancelPulseDown =
       this.ecpEmergencyCancelPulseDownTrigger.write(
-        this.ecpEmergencyCancelBusPulseDown.write(warningButtons.bitValue(17), deltaTime) ||
-          this.ecpEmergencyCancelWirePulseDown.write(this.ecpEmergencyCancelButtonHardwired.get(), deltaTime),
+        this.ecpEmergencyCancelBusPulseDown.write(warningButtons.bitValue(17)) ||
+          this.ecpEmergencyCancelWirePulseDown.write(this.ecpEmergencyCancelButtonHardwired.get()),
         deltaTime,
       ) && !warningButtons.isFailureWarning();
     this.ecpEmergencyCancelLevel = warningButtons.bitValue(17) || this.ecpEmergencyCancelButtonHardwired.get();
   }
 
+  private readonly fac1HealthyVar = RegisteredSimVar.createBoolean('L:A32NX_FAC_1_HEALTHY');
+  private readonly fac2HealthyVar = RegisteredSimVar.createBoolean('L:A32NX_FAC_2_HEALTHY');
+
+  private acquirePlugs(): void {
+    this.ltp['07C'] = !this.fac1HealthyVar.get();
+
+    this.rtp['07E'] = !this.fac2HealthyVar.get();
+  }
+
   private readonly xpdr1StatusVar = RegisteredSimVar.create('A:TRANSPONDER STATE:1', SimVarValueType.Number);
   private readonly xpdr2StatusVar = RegisteredSimVar.create('A:TRANSPONDER STATE:2', SimVarValueType.Number);
-  private readonly bat1PbAutoVar = RegisteredSimVar.createBoolean('L:A32NX_OVHD_ELEC_BAT_1_PB_IS_AUTO');
-  private readonly bat2PbAutoVar = RegisteredSimVar.createBoolean('L:A32NX_OVHD_ELEC_BAT_2_PB_IS_AUTO');
-  private readonly elecContactor9XU1Var = RegisteredSimVar.createBoolean('L:A32NX_ELEC_CONTACTOR_9XU1_IS_CLOSED');
-  private readonly elecContactor9XU2Var = RegisteredSimVar.createBoolean('L:A32NX_ELEC_CONTACTOR_9XU2_IS_CLOSED');
+
+  private readonly ratDeployedVar = RegisteredSimVar.create(
+    'L:A32NX_RAT_STOW_POSITION',
+    SimVarValueType.PercentOver100,
+  );
+
+  private readonly acEssBusPoweredVar = RegisteredSimVar.createBoolean('L:A32NX_ELEC_AC_ESS_BUS_IS_POWERED');
+  private readonly elecContactor8PHVar = RegisteredSimVar.createBoolean('L:A32NX_ELEC_CONTACTOR_8PH_IS_CLOSED');
+  private readonly elecBusTiePbVar = RegisteredSimVar.createBoolean('L:A32NX_OVHD_ELEC_BUS_TIE_PB_IS_AUTO');
   // TODO: Check actual parking brake position
   private readonly parkBrakeLeverVar = RegisteredSimVar.createBoolean('L:A32NX_PARK_BRAKE_LEVER_POS');
   private readonly antiSkidOnVar = RegisteredSimVar.createBoolean('A:ANTISKID BRAKES ACTIVE');
 
+  private readonly elecContactor9XU1Var = RegisteredSimVar.createBoolean('L:A32NX_ELEC_CONTACTOR_9XU1_IS_CLOSED');
+  private readonly ac1BusPoweredVar = RegisteredSimVar.createBoolean('L:A32NX_ELEC_AC_1_BUS_IS_POWERED');
+  private readonly bat1PbAutoVar = RegisteredSimVar.createBoolean('L:A32NX_OVHD_ELEC_BAT_1_PB_IS_AUTO');
+
+  private readonly elecContactor9XU2Var = RegisteredSimVar.createBoolean('L:A32NX_ELEC_CONTACTOR_9XU2_IS_CLOSED');
+  private readonly ac2BusPoweredVar = RegisteredSimVar.createBoolean('L:A32NX_ELEC_AC_2_BUS_IS_POWERED');
+  private readonly bat2PbAutoVar = RegisteredSimVar.createBoolean('L:A32NX_OVHD_ELEC_BAT_2_PB_IS_AUTO');
+
+  private readonly elecContactor3XGVar = RegisteredSimVar.createBoolean('L:A32NX_ELEC_CONTACTOR_3XG_IS_CLOSED');
+
+  private readonly avionicsVentExtractPbVar = RegisteredSimVar.createBoolean('L:A32NX_VENTILATION_EXTRACT_TOGGLE');
+  private readonly avionicsVentBlowerPbVar = RegisteredSimVar.createBoolean('L:A32NX_VENTILATION_BLOWER_TOGGLE');
+
   private readonly ir1AlignDiscreteVar = RegisteredSimVar.createBoolean('L:A32NX_ADIRS_IR_1_ALIGN_DISCRETE');
-  private readonly ir2AlignDiscreteVar = RegisteredSimVar.createBoolean('L:A32NX_ADIRS_IR_2_ALIGN_DISCRETE');
-  private readonly ir3AlignDiscreteVar = RegisteredSimVar.createBoolean('L:A32NX_ADIRS_IR_3_ALIGN_DISCRETE');
   private readonly ir1FaultDiscreteVar = RegisteredSimVar.createBoolean('L:A32NX_ADIRS_IR_1_FAULT_WARN_DISCRETE');
+
+  private readonly ir2AlignDiscreteVar = RegisteredSimVar.createBoolean('L:A32NX_ADIRS_IR_2_ALIGN_DISCRETE');
+  private readonly elecContactor2XEVar = RegisteredSimVar.createBoolean('L:A32NX_ELEC_CONTACTOR_2XE_IS_CLOSED');
   private readonly ir2FaultDiscreteVar = RegisteredSimVar.createBoolean('L:A32NX_ADIRS_IR_2_FAULT_WARN_DISCRETE');
+  private readonly dc2BusPoweredVar = RegisteredSimVar.createBoolean('L:A32NX_ELEC_DC_2_BUS_IS_POWERED');
+
+  private readonly ir3AlignDiscreteVar = RegisteredSimVar.createBoolean('L:A32NX_ADIRS_IR_3_ALIGN_DISCRETE');
   private readonly ir3FaultDiscreteVar = RegisteredSimVar.createBoolean('L:A32NX_ADIRS_IR_3_FAULT_WARN_DISCRETE');
+  private readonly dcEssBusPoweredVar = RegisteredSimVar.createBoolean('L:A32NX_ELEC_DC_ESS_BUS_IS_POWERED');
 
   private readonly brakeAccuPressVar = RegisteredSimVar.create(
     'L:A32NX_HYD_BRAKE_ALTN_ACC_PRESS',
@@ -1918,19 +2160,36 @@ export class PseudoFWC {
         xpdr2Status === TransponderState.Test,
     );
 
+    this.sdac00101Word.set(0);
+    this.sdac00101Word.setSsm(Arinc429SignStatusMatrix.NormalOperation);
+    this.sdac00101Word.setBitValue(28, this.ratDeployedVar.get() > 0);
+
     this.sdac00200Word.set(0);
     this.sdac00200Word.setSsm(Arinc429SignStatusMatrix.NormalOperation);
+    this.sdac00200Word.setBitValue(18, !this.acEssBusPoweredVar.get());
+    this.sdac00200Word.setBitValue(19, !this.elecContactor8PHVar.get());
+    this.sdac00200Word.setBitValue(21, !this.elecBusTiePbVar.get());
     this.sdac00200Word.setBitValue(22, this.parkBrakeLeverVar.get());
     this.sdac00200Word.setBitValue(23, !this.antiSkidOnVar.get());
 
     this.sdac00201Word.set(0);
     this.sdac00201Word.setSsm(Arinc429SignStatusMatrix.NormalOperation);
     this.sdac00201Word.setBitValue(14, !this.elecContactor9XU1Var.get());
+    this.sdac00201Word.setBitValue(20, !this.ac1BusPoweredVar.get());
     this.sdac00201Word.setBitValue(24, !this.bat1PbAutoVar.get());
     this.sdac00210Word.set(0);
     this.sdac00210Word.setSsm(Arinc429SignStatusMatrix.NormalOperation);
     this.sdac00210Word.setBitValue(14, !this.elecContactor9XU2Var.get());
+    this.sdac00210Word.setBitValue(20, !this.ac2BusPoweredVar.get());
     this.sdac00210Word.setBitValue(24, !this.bat2PbAutoVar.get());
+    this.sdac00211Word.set(0);
+    this.sdac00211Word.setSsm(Arinc429SignStatusMatrix.NormalOperation);
+    this.sdac00211Word.setBitValue(15, this.elecContactor3XGVar.get());
+
+    this.sdac00300Word.set(0);
+    this.sdac00300Word.setSsm(Arinc429SignStatusMatrix.NormalOperation);
+    this.sdac00300Word.setBitValue(14, !this.avionicsVentExtractPbVar.get());
+    this.sdac00300Word.setBitValue(19, !this.avionicsVentBlowerPbVar.get());
 
     this.sdac00401Word.set(0);
     this.sdac00401Word.setSsm(Arinc429SignStatusMatrix.NormalOperation);
@@ -1939,11 +2198,14 @@ export class PseudoFWC {
     this.sdac00410Word.set(0);
     this.sdac00410Word.setSsm(Arinc429SignStatusMatrix.NormalOperation);
     this.sdac00410Word.setBitValue(26, this.ir2AlignDiscreteVar.get());
+    this.sdac00410Word.setBitValue(27, this.elecContactor2XEVar.get());
     this.sdac00410Word.setBitValue(28, this.ir2FaultDiscreteVar.get());
+    this.sdac00410Word.setBitValue(29, !this.dc2BusPoweredVar.get());
     this.sdac00411Word.set(0);
     this.sdac00411Word.setSsm(Arinc429SignStatusMatrix.NormalOperation);
     this.sdac00411Word.setBitValue(26, this.ir3AlignDiscreteVar.get());
     this.sdac00411Word.setBitValue(28, this.ir3FaultDiscreteVar.get());
+    this.sdac00411Word.setBitValue(29, !this.dcEssBusPoweredVar.get());
 
     this.sdac00511Word.set(0);
     this.sdac00511Word.setSsm(Arinc429SignStatusMatrix.NormalOperation);
@@ -1971,31 +2233,24 @@ export class PseudoFWC {
   /**
    * Periodic update
    */
-  update(_deltaTime: number) {
-    const deltaTime = this.fwsUpdateThrottler.canUpdate(_deltaTime);
-
-    // Enforce cycle time for the logic computation (otherwise pulse nodes would be broken)
-    if (deltaTime === -1 || _deltaTime === 0) {
-      return;
-    }
-
-    // Play sounds
-    this.soundManager.onUpdate(deltaTime);
-
+  update(deltaTime: number) {
     // Inputs update
     this.processEcpButtons(deltaTime);
 
-    this.flightPhaseEndedPulseNode.write(false, deltaTime);
+    this.flightPhaseEndedPulseNode.write(false);
 
     this.fwcFlightPhase.set(SimVar.GetSimVarValue('L:A32NX_FWC_FLIGHT_PHASE', 'Enum'));
     const flightPhase = this.fwcFlightPhase.get();
-    this.flightPhase2PulseNode.write(flightPhase === 2, deltaTime);
-    this.flightPhase3PulseNode.write(flightPhase === 3, deltaTime);
-    this.flightPhase7PulseNode.write(flightPhase === 7, deltaTime);
-    this.flightPhase9PulseNode.write(flightPhase === 9, deltaTime);
+    this.flightPhase2PulseNode.write(flightPhase === 2);
+    this.flightPhase3PulseNode.write(flightPhase === 3);
+    this.flightPhase4PulseNode.write(flightPhase === 4);
+    this.flightPhase7PulseNode.write(flightPhase === 7);
+    this.flightPhase8PulseNode.write(flightPhase === 8);
+    this.flightPhase9PulseNode.write(flightPhase === 9);
     this.flightPhase6For60Seconds.write(flightPhase === 6, deltaTime);
 
     // flight phase convenience vars
+    this.flightPhase12310.set(flightPhase === 1 || flightPhase === 2 || flightPhase === 3 || flightPhase === 10);
     this.flightPhase126.set(flightPhase === 1 || flightPhase === 2 || flightPhase === 6);
     this.flightPhase129.set(flightPhase === 1 || flightPhase === 2 || flightPhase === 9);
     this.flightPhase110.set(flightPhase === 1 || flightPhase === 10);
@@ -2007,6 +2262,7 @@ export class PseudoFWC {
     this.flightPhase29.set(flightPhase === 2 || flightPhase === 9);
     this.flightPhase34.set(flightPhase === 3 || flightPhase === 4);
     this.flightPhase345.set(flightPhase === 3 || flightPhase === 4 || flightPhase === 5);
+    this.flightPhase56.set(flightPhase === 5 || flightPhase === 6);
     this.flightPhase567.set(flightPhase === 5 || flightPhase === 6 || flightPhase === 7);
     this.flightPhase67.set(flightPhase === 6 || flightPhase === 7);
     this.flightPhase678.set(flightPhase === 6 || flightPhase === 7 || flightPhase === 8);
@@ -2014,7 +2270,7 @@ export class PseudoFWC {
 
     // TO Config convenience vars
     const toConfigTest = this.ecpWarningButtonStatus.get().bitValue(18);
-    this.toConfigPulseNode.write(toConfigTest, deltaTime);
+    this.toConfigPulseNode.write(toConfigTest);
     this.toConfigTestHeldMin1s5Pulse.set(
       this.toConfigTestHeldMin1s5PulseNode.write(toConfigTest, deltaTime) || toConfigTest,
     );
@@ -2029,14 +2285,17 @@ export class PseudoFWC {
       this.ldgInhibitTimer.write(this.flightPhase78.get() && !this.flightPhaseInhibitOverrideNode.read(), deltaTime),
     );
 
+    /** Plug acquisition */
+    this.acquirePlugs();
+
     /** SDAC acquisition */
     this.acquireSdac();
 
     this.flapsIndex.set(SimVar.GetSimVarValue('L:A32NX_FLAPS_CONF_INDEX', 'number'));
 
     // RA acquisition
-    this.radioHeight1.setFromSimVar('L:A32NX_RA_1_RADIO_ALTITUDE');
-    this.radioHeight2.setFromSimVar('L:A32NX_RA_2_RADIO_ALTITUDE');
+    const radioHeight1 = this.radioHeight1.setFromSimVar('L:A32NX_RA_1_RADIO_ALTITUDE');
+    const radioHeight2 = this.radioHeight2.setFromSimVar('L:A32NX_RA_2_RADIO_ALTITUDE');
 
     this.extPwrConnected.set(SimVar.GetSimVarValue('L:A32NX_ELEC_CONTACTOR_3XG_IS_CLOSED', 'bool'));
 
@@ -2044,6 +2303,10 @@ export class PseudoFWC {
 
     this.engine1State.set(SimVar.GetSimVarValue('L:A32NX_ENGINE_STATE:1', 'Enum'));
     this.engine2State.set(SimVar.GetSimVarValue('L:A32NX_ENGINE_STATE:2', 'Enum'));
+    const engine1NotRunning = this.engine1State.get() !== EngineState.On;
+    const engine2NotRunning = this.engine2State.get() !== EngineState.On;
+    this.engine1NotRunning.set(engine1NotRunning);
+    this.engine2NotRunning.set(engine2NotRunning);
     this.N1Eng1.set(SimVar.GetSimVarValue('L:A32NX_ENGINE_N1:1', 'number'));
     this.N1Eng2.set(SimVar.GetSimVarValue('L:A32NX_ENGINE_N1:2', 'number'));
     this.N2Eng1.set(SimVar.GetSimVarValue('L:A32NX_ENGINE_N2:1', 'number'));
@@ -2109,11 +2372,11 @@ export class PseudoFWC {
     const masterCautionButtonRight = SimVar.GetSimVarValue('L:PUSH_AUTOPILOT_MASTERCAUT_R', 'bool');
     const masterWarningButtonLeft = SimVar.GetSimVarValue('L:PUSH_AUTOPILOT_MASTERAWARN_L', 'bool');
     const masterWarningButtonRight = SimVar.GetSimVarValue('L:PUSH_AUTOPILOT_MASTERAWARN_R', 'bool');
-    const masterWarningPbLeftPulse = this.masterWarningPbLeftPulseNode.write(masterWarningButtonLeft, deltaTime);
-    const masterWarningPbRightPulse = this.masterWarningPbRightPulseNode.write(masterWarningButtonRight, deltaTime);
+    const masterWarningPbLeftPulse = this.masterWarningPbLeftPulseNode.write(masterWarningButtonLeft);
+    const masterWarningPbRightPulse = this.masterWarningPbRightPulseNode.write(masterWarningButtonRight);
     this.masterWarningCancelPulseUp = masterWarningPbLeftPulse || masterWarningPbRightPulse;
-    const masterCautionPbLeftPulse = this.masterCautionPbLeftPulseNode.write(masterCautionButtonLeft, deltaTime);
-    const masterCautionPbRightPulse = this.masterCautionPbRightPulseNode.write(masterCautionButtonRight, deltaTime);
+    const masterCautionPbLeftPulse = this.masterCautionPbLeftPulseNode.write(masterCautionButtonLeft);
+    const masterCautionPbRightPulse = this.masterCautionPbRightPulseNode.write(masterCautionButtonRight);
     this.masterCautionCancelPulseUp = masterCautionPbLeftPulse || masterCautionPbRightPulse;
 
     /* HYDRAULICS acquisition */
@@ -2127,7 +2390,6 @@ export class PseudoFWC {
     this.greenRvrOvht.set(SimVar.GetSimVarValue('L:A32NX_HYD_GREEN_RESERVOIR_OVHT', 'bool'));
     this.hydPTU.set(SimVar.GetSimVarValue('L:A32NX_HYD_PTU_ON_ECAM_MEMO', 'Bool'));
     this.ptuAuto.set(SimVar.GetSimVarValue('L:A32NX_OVHD_HYD_PTU_PB_IS_AUTO', 'bool'));
-    this.ratDeployed.set(SimVar.GetSimVarValue('L:A32NX_RAT_STOW_POSITION', 'percent over 100'));
     this.yellowLP.set(SimVar.GetSimVarValue('L:A32NX_HYD_YELLOW_EDPUMP_LOW_PRESS', 'bool'));
     this.yellowRvrOvht.set(SimVar.GetSimVarValue('L:A32NX_HYD_YELLOW_RESERVOIR_OVHT', 'bool'));
     this.yepumpPBisAuto.set(SimVar.GetSimVarValue('L:A32NX_OVHD_HYD_EPUMPY_PB_IS_AUTO', 'bool'));
@@ -2136,6 +2398,25 @@ export class PseudoFWC {
     const greenSysPressurised = SimVar.GetSimVarValue('L:A32NX_HYD_GREEN_SYSTEM_1_SECTION_PRESSURE_SWITCH', 'bool');
     const yellowSysPressurised = SimVar.GetSimVarValue('L:A32NX_HYD_YELLOW_SYSTEM_1_SECTION_PRESSURE_SWITCH', 'bool');
 
+    this.blueSysAbnormalLowPressure.set(
+      !blueSysPressurised &&
+        (this.engine1Or2RunningFor1Second.read() || this.engine1And2NotRunningInAirFor5Seconds.read()),
+    );
+    this.yellowSysAbnormalLowPressure.set(
+      !yellowSysPressurised && this.engine2RunningOrNotFlightPhase12910For1Second.read(),
+    );
+    this.greenSysAbnormalLowPressure.set(
+      !greenSysPressurised && this.engine1RunningOrNotFlightPhase12910For1Second.read(),
+    );
+
+    this.twoHydraulicsOut.set(
+      countTrue(
+        this.greenSysAbnormalLowPressure.get(),
+        this.yellowSysAbnormalLowPressure.get(),
+        this.blueSysAbnormalLowPressure.get(),
+      ) > 1,
+    );
+
     /* ADIRS acquisition */
     const adr1PressureAltitude = this.adr1PressureAlt.get();
     const adr2PressureAltitude = this.adr2PressureAlt.get();
@@ -2143,10 +2424,8 @@ export class PseudoFWC {
     // TODO use GPS alt if ADRs not available
     const pressureAltitude =
       adr1PressureAltitude.valueOr(null) ?? adr2PressureAltitude.valueOr(null) ?? adr3PressureAltitude.valueOr(null);
-    const height1: Arinc429Word = Arinc429Word.fromSimVarValue('L:A32NX_RA_1_RADIO_ALTITUDE');
-    const height2: Arinc429Word = Arinc429Word.fromSimVarValue('L:A32NX_RA_2_RADIO_ALTITUDE');
-    this.height1Failed.set(height1.isFailureWarning());
-    this.height2Failed.set(height2.isFailureWarning());
+    this.height1Failed.set(radioHeight1.isFailureWarning());
+    this.height2Failed.set(radioHeight2.isFailureWarning());
     // overspeed
     const adr3MaxCas = Arinc429Word.fromSimVarValue('L:A32NX_ADIRS_ADR_3_MAX_AIRSPEED');
     const adr1Discrete1 = Arinc429Word.fromSimVarValue('L:A32NX_ADIRS_ADR_1_DISCRETE_WORD_1');
@@ -2158,7 +2437,7 @@ export class PseudoFWC {
       const v1Threshold = v1 - 4;
       const v1ConfirmNodeStatus = this.v1SpeedConfirmNode.read();
       this.v1SpeedConfirmNode.write(
-        v1 &&
+        !!v1 &&
           (this.adr1Cas.get().valueOr(0) > v1Threshold ||
             this.adr2Cas.get().valueOr(0) > v1Threshold ||
             this.adr3Cas.get().valueOr(0) > v1Threshold),
@@ -2189,10 +2468,13 @@ export class PseudoFWC {
     this.nwSteeringDisc.set(SimVar.GetSimVarValue('L:A32NX_HYD_NW_STRG_DISC_ECAM_MEMO', 'Bool'));
 
     // TODO: Check !NORM+ALTN BRK FAULT when implemented
-    const acBusOff = !this.ac1BusPowered.get() || !this.ac2BusPowered.get();
     const phase2For60Seconds = this.antiSkidOffPhase2Confirm.write(this.fwcFlightPhase.get() === 2, deltaTime);
-    const phase2For60SecondsPulse = this.antiSkidOffPhase2Pulse.write(phase2For60Seconds, deltaTime);
-    this.antiSkidOffWarning.set(this.sdac00200Word.bitValue(23) && !acBusOff && !phase2For60SecondsPulse);
+    const phase2For60SecondsPulse = this.antiSkidOffPhase2Pulse.write(phase2For60Seconds);
+    this.antiSkidOffWarning.set(
+      this.sdac00200Word.bitValue(23) &&
+        !(this.sdac00201Word.bitValue(20) || this.sdac00210Word.bitValue(20)) &&
+        !phase2For60SecondsPulse,
+    );
 
     this.parkBrakeMemo.set(this.sdac00200Word.bitValue(22) && this.flightPhase12910.get());
 
@@ -2205,11 +2487,11 @@ export class PseudoFWC {
     this.yellowAccuLoPrWarning.set(
       this.yellowAccuLoPr.get() &&
         !(this.sdac00200Word.bitValue(22) && !yellowSysPressurised) &&
-        this.dcESSBusPowered.get() &&
+        !this.sdac00411Word.bitValue(29) &&
         !this.flightPhase9PulseNode.read(),
     );
     this.parkBrakeLowPrWarning.set(
-      this.dcESSBusPowered.get() &&
+      !this.sdac00411Word.bitValue(29) &&
         !yellowSysPressurised &&
         this.sdac00511Word.bitValue(22) &&
         this.sdac00200Word.bitValue(22) &&
@@ -2217,9 +2499,9 @@ export class PseudoFWC {
     );
 
     const leftCompressedHardwireLgciu1 =
-      this.dcESSBusPowered.get() && SimVar.GetSimVarValue('L:A32NX_LGCIU_1_LEFT_GEAR_COMPRESSED', 'bool') > 0;
+      !this.sdac00411Word.bitValue(29) && SimVar.GetSimVarValue('L:A32NX_LGCIU_1_LEFT_GEAR_COMPRESSED', 'bool') > 0;
     const leftCompressedHardwireLgciu2 =
-      this.dc2BusPowered.get() && SimVar.GetSimVarValue('L:A32NX_LGCIU_2_LEFT_GEAR_COMPRESSED', 'bool') > 0;
+      !this.sdac00410Word.bitValue(29) && SimVar.GetSimVarValue('L:A32NX_LGCIU_2_LEFT_GEAR_COMPRESSED', 'bool') > 0;
 
     const lgciu1DiscreteWord1Invalid = this.lgciu1DiscreteWord1.isInvalid();
     const lgciu2DiscreteWord1Invalid = this.lgciu2DiscreteWord1.isInvalid();
@@ -2234,6 +2516,7 @@ export class PseudoFWC {
     const lgciu2DiscreteWord4Invalid = this.lgciu2DiscreteWord4.isInvalid();
 
     const lgciu1Or2DiscreteWord1Invalid = lgciu1DiscreteWord1Invalid || lgciu2DiscreteWord1Invalid;
+    const lgciu1Or2DiscreteWord3Invalid = lgciu1DiscreteWord3Invalid || lgciu2DiscreteWord3Invalid;
 
     const lgciu1LhGearDownlock = this.lgciu1DiscreteWord1.bitValueOr(23, false);
     const lgciu2LhGearDownlock = this.lgciu2DiscreteWord1.bitValueOr(23, false);
@@ -2266,11 +2549,11 @@ export class PseudoFWC {
     );
 
     // ra validity
-    const eitherRaInvalid = this.radioHeight1.isFailureWarning() || this.radioHeight2.isFailureWarning();
-    const bothRaInvalid = this.radioHeight1.isFailureWarning() && this.radioHeight2.isFailureWarning();
-    const bothRaInvalidOrNcd =
-      (this.radioHeight1.isNoComputedData() || this.radioHeight1.isFailureWarning()) &&
-      (this.radioHeight2.isNoComputedData() || this.radioHeight2.isFailureWarning());
+    const eitherRaInvalid = radioHeight1.isFailureWarning() || radioHeight2.isFailureWarning();
+    const bothRaInvalid = radioHeight1.isFailureWarning() && radioHeight2.isFailureWarning();
+    const ra1InvalidOrNcd = radioHeight1.isFailureWarning() || radioHeight1.isNoComputedData();
+    const ra2InvalidOrNcd = radioHeight2.isFailureWarning() || radioHeight2.isNoComputedData();
+    const bothRaInvalidOrNcd = ra1InvalidOrNcd && ra2InvalidOrNcd;
 
     // on ground logic
     const lgciu1Disagree = xor(leftCompressedHardwireLgciu1, this.lgciu1DiscreteWord2.bitValue(13));
@@ -2297,23 +2580,17 @@ export class PseudoFWC {
       this.lgciu2DiscreteWord2.bitValue(13);
 
     this.ignoreRaOnGroundTrigger.write(
-      this.radioHeight1.isNoComputedData() && this.radioHeight2.isNoComputedData() && !lgciuOnGroundDisagree,
+      radioHeight1.isNoComputedData() && radioHeight2.isNoComputedData() && !lgciuOnGroundDisagree,
       deltaTime,
     );
-    this.ra1OnGroundMem.write(
-      this.radioHeight1.value < 5,
-      !leftCompressedHardwireLgciu1 || !leftCompressedHardwireLgciu2,
-    );
-    this.ra2OnGroundMem.write(
-      this.radioHeight2.value < 5,
-      !leftCompressedHardwireLgciu1 || !leftCompressedHardwireLgciu2,
-    );
+    this.ra1OnGroundMem.write(radioHeight1.value < 5, !leftCompressedHardwireLgciu1 || !leftCompressedHardwireLgciu2);
+    this.ra2OnGroundMem.write(radioHeight2.value < 5, !leftCompressedHardwireLgciu1 || !leftCompressedHardwireLgciu2);
     const ra1OnGround =
-      (this.radioHeight1.isNormalOperation() || this.radioHeight1.isFunctionalTest()) &&
-      (this.radioHeight1.value < 5 || this.ra1OnGroundMem.read());
+      (radioHeight1.isNormalOperation() || radioHeight1.isFunctionalTest()) &&
+      (radioHeight1.value < 5 || this.ra1OnGroundMem.read());
     const ra2OnGround =
-      (this.radioHeight2.isNormalOperation() || this.radioHeight2.isFunctionalTest()) &&
-      (this.radioHeight2.value < 5 || this.ra2OnGroundMem.read());
+      (radioHeight2.isNormalOperation() || radioHeight2.isFunctionalTest()) &&
+      (radioHeight2.value < 5 || this.ra2OnGroundMem.read());
     const onGroundCount = countTrue(
       leftCompressedHardwireLgciu1,
       leftCompressedHardwireLgciu2,
@@ -2324,16 +2601,17 @@ export class PseudoFWC {
       (onGroundA && this.ignoreRaOnGroundTrigger.read()) ||
       (onGroundCount > 2 && !eitherRaInvalid) ||
       (onGroundCount > 1 && eitherRaInvalid);
-    this.aircraftOnGround.set(this.onGroundConf.write(this.onGroundImmediate, deltaTime));
-
+    const onGround = this.onGroundConf.write(this.onGroundImmediate, deltaTime);
+    this.aircraftOnGround.set(onGround);
+    this.autoCallouts.update(deltaTime);
     // AP OFF Voluntary
     const anyApEngaged: boolean =
       SimVar.GetSimVarValue('L:A32NX_FMGC_1_AP_ENGAGED', SimVarValueType.Bool) ||
       SimVar.GetSimVarValue('L:A32NX_FMGC_2_AP_ENGAGED', SimVarValueType.Bool);
-    this.apOffVoluntaryPulse1.write(anyApEngaged, deltaTime);
+    this.apOffVoluntaryPulse1.write(anyApEngaged);
     this.apOffVoluntaryConfirm.write(!anyApEngaged, deltaTime);
 
-    this.apOffVoluntaryPulse3.write(this.apInstinctiveDisconnectPressed, deltaTime);
+    this.apOffVoluntaryPulse3.write(this.apInstinctiveDisconnectPressed);
     this.apOffVoluntaryMtrig1.write(this.apInstinctiveDisconnectPressed, deltaTime);
 
     const apOffAndInstinctiveDisc = this.apOffVoluntaryPulse1.read() && this.apOffVoluntaryMtrig1.read();
@@ -2355,10 +2633,10 @@ export class PseudoFWC {
     // If a cavalry charge is currently being emitted by the sound manager.
     const cavChargeEmitted = this.soundManager.getCurrentSoundPlaying() == 'cavalryCharge';
     this.apOffVoluntaryMtrig3.write(cavChargeEmitted, deltaTime);
-    this.apOffVoluntaryPulse2.write(this.apOffVoluntaryMtrig3.read(), deltaTime);
+    this.apOffVoluntaryPulse2.write(this.apOffVoluntaryMtrig3.read());
 
     this.apOffVoluntaryMtrig2.write(apOffAndInstinctiveDisc, deltaTime);
-    this.apOffVoluntaryPulse4.write(this.apOffVoluntaryMtrig2.read(), deltaTime);
+    this.apOffVoluntaryPulse4.write(this.apOffVoluntaryMtrig2.read());
 
     this.apOffVoluntaryMemory.write(
       apOffAndInstinctiveDisc,
@@ -2375,13 +2653,12 @@ export class PseudoFWC {
 
     // AP OFF Involuntary
     this.apOffInvoluntaryMtrig1.write(this.apInstinctiveDisconnectPressed, deltaTime);
-    this.apOffInvoluntaryPulse1.write(anyApEngaged, deltaTime);
-    this.apOffInvoluntaryPulse2.write(this.apInstinctiveDisconnectPressed, deltaTime);
-    this.apOffInvoluntaryPulse3.write(anyApEngaged, deltaTime);
-    this.apOffInvoluntaryPulse4.write(this.fwcFlightPhase.get() == 1, deltaTime);
+    this.apOffInvoluntaryPulse1.write(anyApEngaged);
+    this.apOffInvoluntaryPulse2.write(this.apInstinctiveDisconnectPressed);
+    this.apOffInvoluntaryPulse3.write(anyApEngaged);
+    this.apOffInvoluntaryPulse4.write(this.fwcFlightPhase.get() == 1);
     this.apOffInvoluntaryPulse5.write(
       !anyApEngaged && cavChargeEmitted && (masterWarningButtonLeft || masterWarningButtonRight),
-      deltaTime,
     );
 
     const apOffInvoluntaryInhibitConditions =
@@ -2390,7 +2667,7 @@ export class PseudoFWC {
       !apOffInvoluntaryInhibitConditions && !this.apOffInvoluntaryMtrig1.read() && this.apOffInvoluntaryPulse1.read(),
       this.apOffInvoluntaryPulse3.read() || this.apOffInvoluntaryPulse4.read(),
     );
-    this.apOffInvoluntaryPulse6.write(this.apOffInvoluntaryMemory1.read(), deltaTime);
+    this.apOffInvoluntaryPulse6.write(this.apOffInvoluntaryMemory1.read());
     this.apOffInvoluntaryMtrig2.write(this.apOffInvoluntaryPulse6.read(), deltaTime);
 
     const apOffInvoluntaryCancelAfterDelay =
@@ -2408,12 +2685,14 @@ export class PseudoFWC {
     this.apOffInvoluntaryText.set(this.apOffInvoluntaryMemory1.read());
 
     // AP/FD capability change
+    const fmgc2DiscreteWord4 = this.fmgc2DiscreteWord4.get();
+    const fmgc1DiscreteWord4 = this.fmgc1DiscreteWord4.get();
 
-    const fmgc1NotLand3FailOperationalCapacity = !this.fmgc1DiscreteWord4.get().bitValueOr(25, true);
-    const fmgc1NotLand3FailPassiveCapacity = !this.fmgc1DiscreteWord4.get().bitValueOr(24, true);
-    const fmgc1NotLand2Capacity = !this.fmgc1DiscreteWord4.get().bitValueOr(23, true);
+    const fmgc1NotLand3FailOperationalCapacity = !fmgc1DiscreteWord4.bitValueOr(25, true);
+    const fmgc1NotLand3FailPassiveCapacity = !fmgc1DiscreteWord4.bitValueOr(24, true);
+    const fmgc1NotLand2Capacity = !fmgc1DiscreteWord4.bitValueOr(23, true);
     const fmgc1NotLandArmedOrEngaged = !(
-      this.fmgc1DiscreteWord4.get().bitValueOr(14, true) || this.fmgc1DiscreteWord3.get().bitValueOr(20, true)
+      fmgc1DiscreteWord4.bitValueOr(14, true) || this.fmgc1DiscreteWord3.get().bitValueOr(20, true)
     );
 
     this.fmgc1CapabilityChangeMtrig1.write(fmgc1NotLand3FailOperationalCapacity, deltaTime);
@@ -2430,11 +2709,11 @@ export class PseudoFWC {
         this.fmgc1CapabilityChangeMtrig3.read()) ||
       this.fmgc1CapabilityChangeMtrig4.read();
 
-    const fmgc2NotLand3FailOperationalCapacity = !this.fmgc2DiscreteWord4.get().bitValueOr(25, true);
-    const fmgc2NotLand3FailPassiveCapacity = !this.fmgc2DiscreteWord4.get().bitValueOr(24, true);
-    const fmgc2NotLand2Capacity = !this.fmgc2DiscreteWord4.get().bitValueOr(23, true);
+    const fmgc2NotLand3FailOperationalCapacity = !fmgc2DiscreteWord4.bitValueOr(25, true);
+    const fmgc2NotLand3FailPassiveCapacity = !fmgc2DiscreteWord4.bitValueOr(24, true);
+    const fmgc2NotLand2Capacity = !fmgc2DiscreteWord4.bitValueOr(23, true);
     const fmgc2NotLandArmedOrEngaged = !(
-      this.fmgc2DiscreteWord4.get().bitValueOr(14, true) || this.fmgc2DiscreteWord3.get().bitValueOr(20, true)
+      fmgc2DiscreteWord4.bitValueOr(14, true) || this.fmgc2DiscreteWord3.get().bitValueOr(20, true)
     );
 
     this.fmgc2CapabilityChangeMtrig1.write(fmgc2NotLand3FailOperationalCapacity, deltaTime);
@@ -2456,7 +2735,7 @@ export class PseudoFWC {
     this.capabilityChange.set(this.capabilityChangeConfNode1.read());
 
     // A/THR OFF VOLUNTARY
-    const athrOffVoluntaryBelow50ft = this.radioHeight1.valueOr(2500) < 50 || this.radioHeight2.valueOr(2500) < 50;
+    const athrOffVoluntaryBelow50ft = radioHeight1.valueOr(2500) < 50 || radioHeight2.valueOr(2500) < 50;
     const athrOffAllThrottleIdleMtrig = this.autoThrustOffVoluntaryAllThrottleIdleMtrigNode.write(
       this.allThrTLAIdle.get(),
       deltaTime,
@@ -2467,8 +2746,8 @@ export class PseudoFWC {
     this.autoThrustOffVoluntaryMtrigNodeFalling1.write(aThrEngaged, deltaTime);
     this.autoThrustOffVoluntaryMtrigNodeRising1.write(this.autoThrustInstinctiveDisconnectPressed, deltaTime);
     this.autoThrustOffVoluntaryConfNode1.write(!aThrEngaged, deltaTime);
-    this.autoThrustOffVoluntaryPulseNodeRising1.write(this.autoThrustInstinctiveDisconnectPressed, deltaTime);
-    this.autoThrustOffVoluntaryPulseNodeRising2.write(masterCautionButtonLeft || masterCautionButtonRight, deltaTime);
+    this.autoThrustOffVoluntaryPulseNodeRising1.write(this.autoThrustInstinctiveDisconnectPressed);
+    this.autoThrustOffVoluntaryPulseNodeRising2.write(masterCautionButtonLeft || masterCautionButtonRight);
 
     const athrNotEngagedAndReset =
       this.autoThrustOffVoluntaryConfNode1.read() &&
@@ -2495,9 +2774,9 @@ export class PseudoFWC {
     );
 
     // A/THR OFF INVOLUNTARY
-    this.autoThrustOffInvoluntaryPulseNode1.write(aThrEngaged, deltaTime);
-    this.autoThrustOffInvoluntaryPulseNode2.write(aThrEngaged, deltaTime);
-    this.autoThrustOffInvoluntaryPulseNode3.write(this.fwcFlightPhase.get() == 1, deltaTime);
+    this.autoThrustOffInvoluntaryPulseNode1.write(aThrEngaged);
+    this.autoThrustOffInvoluntaryPulseNode2.write(aThrEngaged);
+    this.autoThrustOffInvoluntaryPulseNode3.write(this.fwcFlightPhase.get() == 1);
     this.autoThrustOffInvoluntaryMrtrigNode1.write(this.allThrTLAIdle.get(), deltaTime);
 
     this.autoThrustOffInvoluntaryFlipFlop1.write(
@@ -2508,7 +2787,7 @@ export class PseudoFWC {
       this.autoThrustOffInvoluntaryPulseNode2.read() || this.autoThrustOffInvoluntaryPulseNode3.read(),
     );
 
-    this.autoThrustOffInvoluntaryPulseNodeFlipFlop.write(this.autoThrustOffInvoluntaryFlipFlop1.read(), deltaTime);
+    this.autoThrustOffInvoluntaryPulseNodeFlipFlop.write(this.autoThrustOffInvoluntaryFlipFlop1.read());
 
     this.autoThrustOffInvoluntaryFlipFlop2.write(
       this.autoThrustOffInvoluntaryPulseNodeFlipFlop.read(),
@@ -2536,15 +2815,10 @@ export class PseudoFWC {
     this.autoThrustLimited.set(this.autoThrustLimitedConfNode.read() && this.autoThrustLimitedMtrigNode.read());
 
     // AUTO BRAKE OFF
-    this.autobrakeDeactivatedPulseNode.write(
-      !!SimVar.GetSimVarValue('L:A32NX_AUTOBRAKES_ACTIVE', 'boolean'),
-      deltaTime,
-    );
+    this.autobrakeDeactivatedPulseNode.write(!!SimVar.GetSimVarValue('L:A32NX_AUTOBRAKES_ACTIVE', 'boolean'));
 
     const autoBrakeOffShouldTrigger = this.autoBrakeDeactivatedMemoTriggeredNode.write(
-      this.autobrakeDeactivatedPulseNode.read() &&
-        this.aircraftOnGround.get() &&
-        this.computedAirSpeedToNearest2.get() > 33,
+      this.autobrakeDeactivatedPulseNode.read() && onGround && this.computedAirSpeedToNearest2.get() > 33,
       deltaTime,
     );
 
@@ -2566,9 +2840,9 @@ export class PseudoFWC {
     }
 
     // Engine Logic
-    this.thr1TLAMCTAndEngRunConf.write(this.engine1N2Sup.get() && this.thr1TLAMCT.get(), deltaTime);
+    this.thr1TLAMCTAndEngRunConf.write(this.engine1CoreAtOrAboveMinIdle.get() && this.thr1TLAMCT.get(), deltaTime);
     this.thr1TLABetweenCLAndMCTAndEngRunConf.write(
-      this.engine1N2Sup.get() && this.thr1TLABetweenCLAndMCT.get(),
+      this.engine1CoreAtOrAboveMinIdle.get() && this.thr1TLABetweenCLAndMCT.get(),
       deltaTime,
     );
     this.eng1ThrLeversNotSetToga.set(
@@ -2580,9 +2854,9 @@ export class PseudoFWC {
     );
     this.eng1ThrLeversNotSet.set(this.eng1ThrLeversNotSetToga.get() || this.eng1ThrLeversNotSetFlex.get());
 
-    this.thr2TLAMCTAndEngRunConf.write(this.engine2N2Sup.get() && this.thr2TLAMCT.get(), deltaTime);
+    this.thr2TLAMCTAndEngRunConf.write(this.engine2CoreAtOrAboveMinIdle.get() && this.thr2TLAMCT.get(), deltaTime);
     this.thr2TLABetweenCLAndMCTAndEngRunConf.write(
-      this.engine2N2Sup.get() && this.thr2TLABetweenCLAndMCT.get(),
+      this.engine2CoreAtOrAboveMinIdle.get() && this.thr2TLABetweenCLAndMCT.get(),
       deltaTime,
     );
     this.eng2ThrLeversNotSetToga.set(
@@ -2612,17 +2886,35 @@ export class PseudoFWC {
       this.thr2TLA.get() >= 45 ||
       (this.thr2TLA.get() >= 35 && flexThrustLimit);
     this.eng1Or2TakeoffPowerConfirm.write(toPower, deltaTime);
-    const raAbove1500 = this.radioHeight1.valueOr(0) > 1500 || this.radioHeight2.valueOr(0) > 1500;
+    const raAbove1500 = radioHeight1.valueOr(0) > 1500 || radioHeight2.valueOr(0) > 1500;
     this.eng1Or2TakeoffPower.set(toPower || (this.eng1Or2TakeoffPowerConfirm.read() && !raAbove1500));
 
     this.engDualFault.set(
-      !this.aircraftOnGround.get() &&
+      !onGround &&
         ((this.fireButton1.get() && this.fireButton2.get()) ||
           (!this.engine1ValueSwitch.get() && !this.engine2ValueSwitch.get()) ||
           (this.engine1State.get() === EngineState.Off && this.engine2State.get() === EngineState.Off) ||
-          (!this.engine1N2Sup.get() && !this.engine2N2Sup.get())),
+          (!this.engine1CoreAtOrAboveMinIdle.get() && !this.engine2CoreAtOrAboveMinIdle.get())),
     );
-    this.engine1Or2Running = this.engine1N2Sup.get() || this.engine2N2Sup.get();
+
+    this.engine1Or2Running = this.engine1CoreAtOrAboveMinIdle.get() || this.engine2CoreAtOrAboveMinIdle.get();
+    this.engine1Or2RunningFor1Second.write(this.engine1Or2Running, deltaTime);
+
+    this.engine1And2NotRunningInAirFor5Seconds.write(
+      !this.engine1CoreAtOrAboveMinIdle.get() &&
+        !this.engine2CoreAtOrAboveMinIdle.get() &&
+        !this.aircraftOnGround.get(),
+      deltaTime,
+    );
+
+    this.engine1RunningOrNotFlightPhase12910For1Second.write(
+      this.engine1CoreAtOrAboveMinIdle.get() || !this.flightPhase12910.get(),
+      deltaTime,
+    );
+    this.engine2RunningOrNotFlightPhase12910For1Second.write(
+      this.engine2CoreAtOrAboveMinIdle.get() || !this.flightPhase12910.get(),
+      deltaTime,
+    );
 
     // Memo
     this.toMemoFlipFlop.write(
@@ -2632,11 +2924,11 @@ export class PseudoFWC {
     this.toMemoConf.write(this.engine1Or2Running, deltaTime);
     this.toMemo.set(this.toMemoFlipFlop.read() || (this.toMemoConf.read() && flightPhase === 2));
 
-    const bothRaAbove2200OrInvalid = this.radioHeight1.valueOr(2500) > 2200 && this.radioHeight2.valueOr(2500) > 2200;
+    const bothRaAbove2200OrInvalid = radioHeight1.valueOr(2500) > 2200 && radioHeight2.valueOr(2500) > 2200;
     this.ldgMemoConf1.write(!bothRaInvalidOrNcd && bothRaAbove2200OrInvalid, deltaTime);
     this.ldgMemoConf2.write(
-      this.radioHeight1.isInvalid() &&
-        this.radioHeight2.isInvalid() &&
+      radioHeight1.isInvalid() &&
+        radioHeight2.isInvalid() &&
         this.lgDownlocked.get() &&
         !(adr1Discrete1.bitValue(12) || adr2Discrete1.bitValue(12) || adr3Discrete1.bitValue(12)) &&
         flightPhase === 6,
@@ -2644,7 +2936,7 @@ export class PseudoFWC {
     );
     this.ldgMemoFlipFlop1.write(this.ldgMemoConf1.read(), !this.flightPhase678.get());
     this.ldgMemoFlipFlop2.write(
-      this.radioHeight1.valueOr(2500) < 2000 || this.radioHeight2.valueOr(2500) < 2000,
+      radioHeight1.valueOr(2500) < 2000 || radioHeight2.valueOr(2500) < 2000,
       bothRaAbove2200OrInvalid,
     );
     this.ldgMemo.set(
@@ -2658,7 +2950,7 @@ export class PseudoFWC {
 
     this.revSetWarning.set(
       (this.thr1TLAReverse.get() || this.thr2TLAReverse.get()) &&
-        !this.aircraftOnGround.get() &&
+        !onGround &&
         this.flightPhase567.get() &&
         !(this.fwcFlightPhase.get() === 7 && this.wheel1SpeedAbove70kts.get()),
     );
@@ -2729,7 +3021,7 @@ export class PseudoFWC {
     const adr3Cas = this.adr3Cas.get();
     let overspeedWarning = this.adr3OverspeedWarning.write(
       adr3Cas.isNormalOperation() && adr3MaxCas.isNormalOperation() && adr3Cas.value > adr3MaxCas.value + 8,
-      this.aircraftOnGround.get() ||
+      onGround ||
         !(adr3Cas.isNormalOperation() && adr3MaxCas.isNormalOperation()) ||
         adr3Cas.value < adr3MaxCas.value + 4,
     );
@@ -2742,18 +3034,33 @@ export class PseudoFWC {
     overspeedWarning ||= adr1Discrete1.bitValueOr(9, false) || adr2Discrete1.bitValueOr(9, false);
     this.overspeedWarning.set(overspeedWarning);
 
+    this.fac12FaultWarning.set(
+      !(this.sdac00410Word.bitValue(29) && this.sdac00200Word.bitValue(19)) && this.ltp['07C'] && this.rtp['07E'],
+    );
+
+    this.fac1FaultWarning.set(
+      !(this.sdac00200Word.bitValue(18) || this.sdac00411Word.bitValue(29) || this.sdac00200Word.bitValue(19)) &&
+        this.ltp['07C'] &&
+        !this.rtp['07E'],
+    );
+    this.fac2FaultWarning.set(
+      !(this.sdac00210Word.bitValue(20) || this.sdac00410Word.bitValue(29)) && this.rtp['07E'] && !this.ltp['07C'],
+    );
+
     // In reality FWC1 takes 1B, and FWC2 2B.
     const fcu1Healthy = this.fcu1DiscreteWord2.get().bitValueOr(24, false);
     const fcu2Healthy = this.fcu1DiscreteWord2.get().bitValueOr(25, false);
 
-    this.fcu12Fault.set(!fcu1Healthy && !fcu2Healthy && this.dcESSBusPowered.get() && this.dc2BusPowered.get());
-    this.fcu1Fault.set(!fcu1Healthy && fcu2Healthy && this.dcESSBusPowered.get());
-    this.fcu2Fault.set(fcu1Healthy && !fcu2Healthy && this.dc2BusPowered.get());
+    this.fcu12Fault.set(
+      !fcu1Healthy && !fcu2Healthy && !this.sdac00411Word.bitValue(29) && !this.sdac00410Word.bitValue(29),
+    );
+    this.fcu1Fault.set(!fcu1Healthy && fcu2Healthy && !this.sdac00411Word.bitValue(29));
+    this.fcu2Fault.set(fcu1Healthy && !fcu2Healthy && !this.sdac00410Word.bitValue(29));
 
     // TO SPEEDS NOT INSERTED
     const fmToSpeedsNotInserted = fm1DiscreteWord3.bitValueOr(18, false) && fm2DiscreteWord3.bitValueOr(18, false);
 
-    this.toConfigAndNoToSpeedsPulseNode.write(fmToSpeedsNotInserted && toConfigTest, deltaTime);
+    this.toConfigAndNoToSpeedsPulseNode.write(fmToSpeedsNotInserted && toConfigTest);
 
     if (fmToSpeedsNotInserted && (toConfigTest || this.fwcFlightPhase.get() === 3) && !this.toSpeedsNotInserted) {
       this.toSpeedsNotInserted = true;
@@ -2886,8 +3193,8 @@ export class PseudoFWC {
     const manExcessAltitude = SimVar.GetSimVarValue('L:A32NX_PRESS_MAN_EXCESSIVE_CABIN_ALTITUDE', 'bool');
     this.excessPressure.set(activeCpc.bitValueOr(14, false) || manExcessAltitude);
 
-    const eng1And2NotRunning = !this.engine1N2Sup.get() && !this.engine2N2Sup.get();
-    this.enginesOffAndOnGroundSignal.write(this.aircraftOnGround.get() && eng1And2NotRunning, deltaTime);
+    const eng1And2NotRunning = !this.engine1CoreAtOrAboveMinIdle.get() && !this.engine2CoreAtOrAboveMinIdle.get();
+    this.enginesOffAndOnGroundSignal.write(onGround && eng1And2NotRunning, deltaTime);
     const residualPressureSignal = SimVar.GetSimVarValue('L:A32NX_PRESS_EXCESS_RESIDUAL_PR', 'bool');
     this.excessResidualPr.set(
       this.excessResidualPrConfirm.write(this.enginesOffAndOnGroundSignal.read() && residualPressureSignal, deltaTime),
@@ -2968,6 +3275,26 @@ export class PseudoFWC {
       ),
     );
 
+    /* ELEC STUFF USED BY A LOT OF LOGIC */
+
+    const gen1LineContactorOff = this.sdac00201Word.bitValue(14);
+    const gen2LineContactorOff = this.sdac00210Word.bitValue(14);
+
+    this.engine1OnFor15s.write(this.engine1CoreAtOrAboveMinIdle.get() && this.engine1Master.get(), deltaTime);
+    this.engine2OnFor15s.write(this.engine2CoreAtOrAboveMinIdle.get() && this.engine2Master.get(), deltaTime);
+
+    this.gen1Inop.set(this.engine1OnFor15s.read() && gen1LineContactorOff);
+    this.gen2Inop.set(this.engine2OnFor15s.read() && gen2LineContactorOff);
+    this.genApuInop.set(this.sdac05201Word.bitValue(12) && this.sdac03701Word.bitValue(19));
+
+    this.elecEmergency.set(
+      (!this.sdac00211Word.bitValue(15) &&
+        (this.sdac05001Word.bitValue(19) || this.gen1Inop.get()) &&
+        (this.sdac05010Word.bitValue(19) || this.gen2Inop.get()) &&
+        (this.sdac05201Word.bitValue(14) || this.genApuInop.get() || !this.sdac03701Word.bitValue(19))) ||
+        (this.sdac00201Word.bitValue(20) && this.sdac00210Word.bitValue(20)),
+    );
+
     /* OTHER STUFF */
 
     this.airKnob.set(SimVar.GetSimVarValue('L:A32NX_AIR_DATA_SWITCHING_KNOB', 'enum'));
@@ -2980,7 +3307,7 @@ export class PseudoFWC {
     this.noSmoking.set(SimVar.GetSimVarValue('L:A32NX_NO_SMOKING_MEMO', 'bool'));
     this.noSmokingSwitchPosition.set(SimVar.GetSimVarValue('L:XMLVAR_SWITCH_OVHD_INTLT_NOSMOKING_Position', 'Enum'));
     this.strobeLightsOn.set(SimVar.GetSimVarValue('L:LIGHTING_STROBE_0', 'Bool'));
-    this.gpwsFlaps3.set(SimVar.GetSimVarValue('L:A32NX_GPWS_FLAPS3', 'Bool'));
+    this.gpwsFlaps3.set(SimVar.GetSimVarValue('L:A32NX_GPWS_FLAPS3', 'Bool') && !this.elecEmergency.get());
     this.gpwsFlapMode.set(SimVar.GetSimVarValue('L:A32NX_GPWS_FLAP_OFF', 'Bool'));
     this.gpwsTerrOff.set(SimVar.GetSimVarValue('L:A32NX_GPWS_TERR_OFF', 'Bool'));
     this.predWSOn.set(SimVar.GetSimVarValue('L:A32NX_SWITCH_RADAR_PWS_Position', 'Bool'));
@@ -2988,6 +3315,8 @@ export class PseudoFWC {
       toConfigTest && this.fwcFlightPhase.get() === 2,
       this.fwcFlightPhase.get() !== 2,
     );
+    this.ra1Fault.set(this.height1Failed.get() && !this.sdac00201Word.bitValue(20));
+    this.ra2Fault.set(this.height2Failed.get() && !this.sdac00210Word.bitValue(20));
     this.tcasFault.set(SimVar.GetSimVarValue('L:A32NX_TCAS_FAULT', 'bool'));
     this.tcasSensitivity.set(SimVar.GetSimVarValue('L:A32NX_TCAS_SENSITIVITY', 'Enum'));
     this.tcasControlPanelPosition.set(SimVar.GetSimVarValue('L:A32NX_SWITCH_TCAS_Position', 'number'));
@@ -3029,7 +3358,7 @@ export class PseudoFWC {
         [1, 10].includes(this.fwcFlightPhase.get()) &&
         (fcdc1DiscreteWord3.bitValueOr(19, false) || fcdc2DiscreteWord3.bitValueOr(19, false))
       ) &&
-      this.dcESSBusPowered.get() &&
+      !this.sdac00411Word.bitValue(29) &&
       (fcdc1DiscreteWord1.bitValueOr(23, false) ||
         fcdc2DiscreteWord1.bitValueOr(23, false) ||
         (!this.elac1HydConfirmNodeOutput.get() && se1f));
@@ -3051,7 +3380,7 @@ export class PseudoFWC {
         [1, 10].includes(this.fwcFlightPhase.get()) &&
         (fcdc1DiscreteWord3.bitValueOr(20, false) || fcdc2DiscreteWord3.bitValueOr(20, false))
       ) &&
-      this.dc2BusPowered.get() &&
+      !this.sdac00410Word.bitValue(29) &&
       (fcdc1DiscreteWord1.bitValueOr(24, false) ||
         fcdc2DiscreteWord1.bitValueOr(24, false) ||
         (!this.elac2HydConfirmNodeOutput.get() && se2f));
@@ -3071,7 +3400,7 @@ export class PseudoFWC {
         [1, 10].includes(this.fwcFlightPhase.get()) &&
         (fcdc1DiscreteWord3.bitValueOr(27, false) || fcdc2DiscreteWord3.bitValueOr(27, false))
       ) &&
-        this.dcESSBusPowered.get() &&
+        !this.sdac00411Word.bitValue(29) &&
         ss1f,
     );
     this.sec1FaultLine123Display.set(
@@ -3085,7 +3414,7 @@ export class PseudoFWC {
         [1, 10].includes(this.fwcFlightPhase.get()) &&
         (fcdc1DiscreteWord3.bitValueOr(28, false) || fcdc2DiscreteWord3.bitValueOr(28, false))
       ) &&
-        this.dc2BusPowered.get() &&
+        !this.sdac00410Word.bitValue(29) &&
         ss2f,
     );
     this.sec2FaultLine123Display.set(
@@ -3099,7 +3428,7 @@ export class PseudoFWC {
         [1, 10].includes(this.fwcFlightPhase.get()) &&
         (fcdc1DiscreteWord3.bitValueOr(29, false) || fcdc2DiscreteWord3.bitValueOr(29, false))
       ) &&
-        this.dc2BusPowered.get() &&
+        !this.sdac00410Word.bitValue(29) &&
         ss3f,
     );
     this.sec3FaultLine123Display.set(
@@ -3116,9 +3445,9 @@ export class PseudoFWC {
       fcdc2DiscreteWord2.isFailureWarning() &&
       fcdc2DiscreteWord3.isFailureWarning();
     const SFCDC12FT = SFCDC1FT && SFCDC2FT;
-    this.fcdc12FaultCondition.set(SFCDC12FT && this.dc2BusPowered.get());
+    this.fcdc12FaultCondition.set(SFCDC12FT && !this.sdac00410Word.bitValue(29));
     this.fcdc1FaultCondition.set(SFCDC1FT && !SFCDC12FT);
-    this.fcdc2FaultCondition.set(SFCDC2FT && !(SFCDC12FT || !this.dc2BusPowered.get()));
+    this.fcdc2FaultCondition.set(SFCDC2FT && !(SFCDC12FT || this.sdac00410Word.bitValue(29)));
 
     // ALTN LAW 2 computation
     const SPA2 = fcdc1DiscreteWord1.bitValueOr(13, false) || fcdc2DiscreteWord1.bitValueOr(13, false);
@@ -3134,7 +3463,9 @@ export class PseudoFWC {
 
     // DIRECT LAW computation
     const SPBUL =
-      (false && SFCDC12FT) || fcdc1DiscreteWord1.bitValueOr(15, false) || fcdc2DiscreteWord1.bitValueOr(15, false);
+      (this.lgDownlocked.get() && this.elecEmergency.get() && SFCDC12FT) ||
+      fcdc1DiscreteWord1.bitValueOr(15, false) ||
+      fcdc2DiscreteWord1.bitValueOr(15, false);
     this.directLawCondition.set(SPBUL && ![1, 10].includes(this.fwcFlightPhase.get()));
 
     // L+R ELEV FAULT computation
@@ -3228,8 +3559,7 @@ export class PseudoFWC {
     );
     this.configParkBrakeOnAural.set(phase3ParkBrakeOn);
     this.configParkBrakeOnWarning.set(
-      !this.flightPhase3ParkBrakeOnPulseNode.write(phase3ParkBrakeOn, deltaTime) &&
-        this.configParkBrakeOnMemoryNode.read(),
+      !this.flightPhase3ParkBrakeOnPulseNode.write(phase3ParkBrakeOn) && this.configParkBrakeOnMemoryNode.read(),
     );
 
     const speedbrakesNotInToPos = fcdc1DiscreteWord4.bitValueOr(28, false) || fcdc2DiscreteWord4.bitValueOr(28, false);
@@ -3323,12 +3653,10 @@ export class PseudoFWC {
     // rudder trim not takeoff
     const fac1RudderTrimPosition = Arinc429Word.fromSimVarValue('L:A32NX_FAC_1_RUDDER_TRIM_POS');
     const fac2RudderTrimPosition = Arinc429Word.fromSimVarValue('L:A32NX_FAC_2_RUDDER_TRIM_POS');
-    const fac1Healthy = SimVar.GetSimVarValue('L:A32NX_FAC_1_HEALTHY', 'boolean') > 0;
-    const fac2Healthy = SimVar.GetSimVarValue('L:A32NX_FAC_2_HEALTHY', 'boolean') > 0;
 
     const rudderTrimConfig =
-      (fac1Healthy && Math.abs(fac1RudderTrimPosition.valueOr(0)) > 3.6) ||
-      (fac2Healthy && Math.abs(fac2RudderTrimPosition.valueOr(0)) > 3.6);
+      (!this.ltp['07C'] && Math.abs(fac1RudderTrimPosition.valueOr(0)) > 3.6) ||
+      (!this.rtp['07E'] && Math.abs(fac2RudderTrimPosition.valueOr(0)) > 3.6);
 
     this.rudderTrimNotTo.set(this.flightPhase129.get() && rudderTrimConfig);
     const rudderTrimConfigTestInPhase129 =
@@ -3387,8 +3715,8 @@ export class PseudoFWC {
         speedBrakeCaution3 ||
         !this.flightPhase67.get(),
     );
-    this.speedBrakeCaution1Pulse.write(speedBrakeCaution1, deltaTime);
-    this.speedBrakeCaution2Pulse.write(speedBrakeCaution2, deltaTime);
+    this.speedBrakeCaution1Pulse.write(speedBrakeCaution1);
+    this.speedBrakeCaution2Pulse.write(speedBrakeCaution2);
     const speedBrakeCaution = speedBrakeCaution1 || speedBrakeCaution2 || speedBrakeCaution3;
 
     // spd brk disagree
@@ -3404,7 +3732,7 @@ export class PseudoFWC {
     );
 
     // gnd splr not armed
-    const raBelow500 = this.radioHeight1.valueOr(Infinity) < 500 || this.radioHeight2.valueOr(Infinity) < 500;
+    const raBelow500 = radioHeight1.valueOr(Infinity) < 500 || radioHeight2.valueOr(Infinity) < 500;
 
     // lgciu fault
     this.lgciu1Fault.set(
@@ -3425,8 +3753,11 @@ export class PseudoFWC {
     );
     this.lgciu12Fault.set(this.lgciu1Fault.get() && this.lgciu2Fault.get());
 
-    this.lgciu1FaultWarning.set(!this.lgciu12Fault.get() && this.dcESSBusPowered.get() && this.lgciu1Fault.get());
-    this.lgciu2FaultWarning.set(!this.lgciu12Fault.get() && this.dc2BusPowered.get() && this.lgciu2Fault.get());
+    this.lgciu1FaultWarning.set(!this.lgciu12Fault.get() && !this.sdac00411Word.bitValue(29) && this.lgciu1Fault.get());
+    this.lgciu2FaultWarning.set(!this.lgciu12Fault.get() && !this.sdac00410Word.bitValue(29) && this.lgciu2Fault.get());
+    this.lgciu12FaultWarning.set(
+      this.lgciu12Fault.get() && !this.sdac00410Word.bitValue(29) && !this.sdac00411Word.bitValue(29),
+    );
 
     // l/g gear not downlocked
     const lgciu1LhNotLockDownAndSelectDown = this.lgciu1DiscreteWord1.bitValueOr(14, false);
@@ -3466,12 +3797,112 @@ export class PseudoFWC {
 
     const gearLeverSelectDownPhase67Pulse = this.gearLeverSelectDownPhase67PulseNode.write(
       gearLeverSelectDown && this.flightPhase67.get(),
-      deltaTime,
     );
-    this.gearNotDownlockedMemoryNode.write(
+    this.gearNotDownlockedRecycleMemoryNode.write(
       this.gearNotDownlocked.get() && gearLeverSelectDownPhase67Pulse,
       this.fwcFlightPhase.get() === 8,
     );
+
+    // l/g not uplocked
+    this.lgNotLocked.set(this.lhLgNotLocked.get() || this.rhLgNotLocked.get() || this.noseLgNotLocked.get());
+
+    const lgciu1LhGearNotLockUpAndNotSelectDown = this.lgciu1DiscreteWord1.bitValueOr(11, false);
+    const lgciu2LhGearNotLockUpAndNotSelectDown = this.lgciu2DiscreteWord1.bitValueOr(11, false);
+    const lhGearNotLockUpAndNotSelectDown =
+      (lgciu1LhGearNotLockUpAndNotSelectDown && lgciu2LhGearNotLockUpAndNotSelectDown) ||
+      (lgciu1Or2DiscreteWord1Invalid &&
+        (lgciu1LhGearNotLockUpAndNotSelectDown || lgciu2LhGearNotLockUpAndNotSelectDown));
+
+    const lgciu1RhGearNotLockUpAndNotSelectDown = this.lgciu1DiscreteWord1.bitValueOr(12, false);
+    const lgciu2RhGearNotLockUpAndNotSelectDown = this.lgciu2DiscreteWord1.bitValueOr(12, false);
+    const rhGearNotLockUpAndNotSelectDown =
+      (lgciu1RhGearNotLockUpAndNotSelectDown && lgciu2RhGearNotLockUpAndNotSelectDown) ||
+      (lgciu1Or2DiscreteWord1Invalid &&
+        (lgciu1RhGearNotLockUpAndNotSelectDown || lgciu2RhGearNotLockUpAndNotSelectDown));
+
+    const lgciu1NoseGearNotLockUpAndNotSelectDown = this.lgciu1DiscreteWord1.bitValueOr(13, false);
+    const lgciu2NoseGearNotLockUpAndNotSelectDown = this.lgciu2DiscreteWord1.bitValueOr(13, false);
+    const noseGearNotLockUpAndNotSelectDown =
+      (lgciu1NoseGearNotLockUpAndNotSelectDown && lgciu2NoseGearNotLockUpAndNotSelectDown) ||
+      (lgciu1Or2DiscreteWord1Invalid &&
+        (lgciu1NoseGearNotLockUpAndNotSelectDown || lgciu2NoseGearNotLockUpAndNotSelectDown));
+
+    this.gearNotLockUpAndNotSelectDown.set(
+      lhGearNotLockUpAndNotSelectDown || rhGearNotLockUpAndNotSelectDown || noseGearNotLockUpAndNotSelectDown,
+    );
+    this.gearNotLockUpAndNotSelectDownFor30Seconds.write(this.gearNotLockUpAndNotSelectDown.get(), deltaTime);
+
+    const lgciu1LhGearNotLockUp = this.lgciu1DiscreteWord3.bitValueOr(11, false);
+    const lgciu2LhGearNotLockUp = this.lgciu2DiscreteWord3.bitValueOr(11, false);
+    const lhGearLockUp =
+      (!lgciu1Or2DiscreteWord3Invalid && !lgciu1LhGearNotLockUp && !lgciu2LhGearNotLockUp) ||
+      (lgciu2DiscreteWord3Invalid && !lgciu1DiscreteWord3Invalid && !lgciu1LhGearNotLockUp) ||
+      (lgciu1DiscreteWord3Invalid && !lgciu2DiscreteWord3Invalid && !lgciu2LhGearNotLockUp);
+
+    const lgciu1RhGearNotLockUp = this.lgciu1DiscreteWord3.bitValueOr(12, false);
+    const lgciu2RhGearNotLockUp = this.lgciu2DiscreteWord3.bitValueOr(12, false);
+    const rhGearLockUp =
+      (!lgciu1Or2DiscreteWord3Invalid && !lgciu1RhGearNotLockUp && !lgciu2RhGearNotLockUp) ||
+      (lgciu2DiscreteWord3Invalid && !lgciu1DiscreteWord3Invalid && !lgciu1RhGearNotLockUp) ||
+      (lgciu1DiscreteWord3Invalid && !lgciu2DiscreteWord3Invalid && !lgciu2RhGearNotLockUp);
+
+    const lgciu1NoseGearNotLockUp = this.lgciu1DiscreteWord3.bitValueOr(13, false);
+    const lgciu2NoseGearNotLockUp = this.lgciu2DiscreteWord3.bitValueOr(13, false);
+    const noseGearLockUp =
+      (!lgciu1Or2DiscreteWord3Invalid && !lgciu1NoseGearNotLockUp && !lgciu2NoseGearNotLockUp) ||
+      (lgciu2DiscreteWord3Invalid && !lgciu1DiscreteWord3Invalid && !lgciu1NoseGearNotLockUp) ||
+      (lgciu1DiscreteWord3Invalid && !lgciu2DiscreteWord3Invalid && !lgciu2NoseGearNotLockUp);
+
+    this.gearLockedUp.set(lhGearLockUp && rhGearLockUp && noseGearLockUp);
+
+    this.lgNotUplocked.set(
+      !this.twoHydraulicsOut.get() &&
+        (this.lgDownlocked.get() || this.lgNotLocked.get()) &&
+        this.gearNotLockUpAndNotSelectDownFor30Seconds.read(),
+    );
+
+    this.gearNotUplockedWarning.set(
+      this.lgNotUplockedMemoryNode.write(
+        this.lgNotUplocked.get(),
+        this.gearLockedUpFor5Seconds.write(this.gearLockedUp.get(), deltaTime),
+      ),
+    );
+
+    const lgciu1GearLeverSelectUp = this.lgciu1DiscreteWord3.bitValueOr(14, false);
+    const lgciu2GearLeverSelectUp = this.lgciu2DiscreteWord3.bitValueOr(14, false);
+    const gearLeverSelectUp =
+      (lgciu1GearLeverSelectUp && lgciu2GearLeverSelectUp) ||
+      (lgciu1Or2DiscreteWord3Invalid && (lgciu1GearLeverSelectUp || lgciu2GearLeverSelectUp));
+
+    this.gearNotUplockedRecycleMemoryNode.write(
+      this.gearLeverSelectUpPhase56PulseNode.write(gearLeverSelectUp && this.flightPhase56.get()) &&
+        this.lgNotUplockedMemoryNode.read(), // TODO: Check SHOCK ABSORBER FAULT
+      this.fwcFlightPhase.get() === 8,
+    );
+
+    const adr1CS = this.adr1Cas.get();
+    const adr2CS = this.adr2Cas.get();
+    const adr3CS = this.adr3Cas.get();
+    this.adr123CasAbove250Kts.set(
+      (adr1CS.value > 250 && !(adr1CS.isInvalid() || adr1CS.isNoComputedData())) ||
+        (adr2CS.value > 250 && !(adr2CS.isInvalid() || adr2CS.isNoComputedData())) ||
+        (adr3CS.value > 250 && !(adr3CS.isInvalid() || adr3CS.isNoComputedData())),
+    );
+
+    this.lgDownlockedFor10Seconds.write(this.lgDownlocked.get(), deltaTime);
+
+    this.lgDoorNotClosed.set(
+      (lgciu1DiscreteWord1Invalid && lgciu2DiscreteWord1Invalid) ||
+        [17, 18, 19].some((doorBit) => {
+          const lgciu1DoorNotClosed = this.lgciu1DiscreteWord1.bitValueOr(doorBit, false);
+          const lgciu2DoorNotClosed = this.lgciu2DiscreteWord1.bitValueOr(doorBit, false);
+          return (
+            (lgciu1DoorNotClosed && lgciu2DoorNotClosed) ||
+            (lgciu1Or2DiscreteWord1Invalid && (lgciu1DoorNotClosed || lgciu2DoorNotClosed))
+          );
+        }),
+    );
+
     this.phase84s5Trigger.write(this.fwcFlightPhase.get() === 8, deltaTime);
     this.groundSpoiler5sDelayed.write(
       fcdc1DiscreteWord4.bitValueOr(27, false) || fcdc2DiscreteWord4.bitValueOr(27, false),
@@ -3498,13 +3929,13 @@ export class PseudoFWC {
     const fwcFlightPhase = this.fwcFlightPhase.get();
     const flightPhase45 = fwcFlightPhase === 4 || fwcFlightPhase === 5;
     const flightPhase6 = fwcFlightPhase === 6;
-    const below750Ra = Math.min(this.radioHeight1.valueOr(Infinity), this.radioHeight2.valueOr(Infinity)) < 750;
+    const below750Ra = Math.min(radioHeight1.valueOr(Infinity), radioHeight2.valueOr(Infinity)) < 750;
     const altInhibit =
       (pressureAltitude ?? 0) > 18500 &&
-      !this.radioHeight1.isNoComputedData() &&
-      !this.radioHeight1.isNormalOperation() &&
-      !this.radioHeight2.isNoComputedData() &&
-      !this.radioHeight2.isNormalOperation();
+      !radioHeight1.isNoComputedData() &&
+      !radioHeight1.isNormalOperation() &&
+      !radioHeight2.isNoComputedData() &&
+      !radioHeight2.isNormalOperation();
     const below750Condition =
       this.flapsSuperiorToPositionDOrSlatsSuperiorToPositionC.get() &&
       !this.eng1Or2TakeoffPower.get() &&
@@ -3516,8 +3947,7 @@ export class PseudoFWC {
       flightPhase6 &&
       this.lgNotDownlocked.get();
     const lgNotDownResetPulse =
-      this.lgNotDownPulse1.write(below750Condition, deltaTime) ||
-      this.lgNotDownPulse2.write(flapsApprCondition, deltaTime);
+      this.lgNotDownPulse1.write(below750Condition) || this.lgNotDownPulse2.write(flapsApprCondition);
     this.lgNotDownNoCancel.set((below750Condition || flapsApprCondition) && !lgNotDownResetPulse);
     const n1Eng1 = this.N1Eng1.get();
     const n1Eng2 = this.N1Eng2.get();
@@ -3542,8 +3972,8 @@ export class PseudoFWC {
         isCasAbove60 &&
         this.stallWarningRaw.get() &&
         this.flightPhase567.get() &&
-        this.radioHeight1.valueOr(Infinity) > 1500 &&
-        this.radioHeight2.valueOr(Infinity) > 1500,
+        radioHeight1.valueOr(Infinity) > 1500 &&
+        radioHeight2.valueOr(Infinity) > 1500,
     );
 
     /* FIRE */
@@ -3564,10 +3994,7 @@ export class PseudoFWC {
 
     this.agent1Eng1Discharge.set(this.agent1Eng1DischargeTimer.write(this.fireButton1.get(), deltaTime));
     this.agent2Eng1Discharge.set(
-      this.agent2Eng1DischargeTimer.write(
-        this.fireButton1.get() && this.eng1Agent1PB.get() && !this.aircraftOnGround.get(),
-        deltaTime,
-      ),
+      this.agent2Eng1DischargeTimer.write(this.fireButton1.get() && this.eng1Agent1PB.get() && !onGround, deltaTime),
     );
     this.agent1Eng2Discharge.set(
       this.agent1Eng2DischargeTimer.write(this.fireButton2.get() && !this.eng1Agent1PB.get(), deltaTime),
@@ -3584,15 +4011,12 @@ export class PseudoFWC {
     const icePercentage = SimVar.GetSimVarValue('STRUCTURAL ICE PCT', 'percent over 100');
     const tat = SimVar.GetSimVarValue('TOTAL AIR TEMPERATURE', 'celsius');
     const inCloud = SimVar.GetSimVarValue('AMBIENT IN CLOUD', 'boolean');
-    const iceDetected1 = this.iceDetectedTimer1.write(
-      icePercentage >= 0.1 && tat < 10 && !this.aircraftOnGround.get(),
-      deltaTime,
-    );
+    const iceDetected1 = this.iceDetectedTimer1.write(icePercentage >= 0.1 && tat < 10 && !onGround, deltaTime);
     this.iceDetectedTimer2Status.set(
       this.iceDetectedTimer2.write(iceDetected1 && !(this.eng1AntiIce.get() && this.eng2AntiIce.get()), deltaTime),
     );
     this.iceSevereDetectedTimerStatus.set(
-      this.iceSevereDetectedTimer.write(icePercentage >= 0.5 && tat < 10 && !this.aircraftOnGround.get(), deltaTime),
+      this.iceSevereDetectedTimer.write(icePercentage >= 0.5 && tat < 10 && !onGround, deltaTime),
     );
     const iceNotDetected1 = this.iceNotDetTimer1.write(
       this.eng1AntiIce.get() || this.eng2AntiIce.get() || this.wingAntiIce.get(),
@@ -3603,6 +4027,18 @@ export class PseudoFWC {
     );
 
     /* ELECTRICAL */
+    this.ratOutMemo.set(this.sdac00101Word.bitValue(28));
+    this.emerGenMemo.set(
+      this.sdac00410Word.bitValue(27) && this.sdac00101Word.bitValue(28) && !this.aircraftOnGround.get(),
+    );
+
+    // TODO: Check pressure in RAT actuator or change over valve voltage
+    this.ratFaultWarning.set(
+      this.flightPhase12310.get() &&
+        this.sdac00101Word.bitValue(28) &&
+        !(this.elecEmergency.get() || this.fwcFlightPhase.get() === 10),
+    );
+
     this.bat1Off.set(
       this.sdac00201Word.bitValue(24) && (this.flightPhase6For60Seconds.read() || this.fwcFlightPhase.get() === 2),
     );
@@ -3610,8 +4046,11 @@ export class PseudoFWC {
       this.sdac00210Word.bitValue(24) && (this.flightPhase6For60Seconds.read() || this.fwcFlightPhase.get() === 2),
     );
 
-    const engine1NotRunning = this.engine1State.get() !== EngineState.On;
-    const engine2NotRunning = this.engine2State.get() !== EngineState.On;
+    // TODO: Check SMOKE
+    this.emerGen1LineOffWarning.set(
+      !this.emerGen1LinePbOn.get() && (this.fwcFlightPhase.get() === 2 || this.flightPhase6For60Seconds.read()),
+    );
+
     const phase2Pulse = this.flightPhase2PulseNode.read();
 
     const idg1Disconnected = this.sdac05001Word.bitValue(13);
@@ -3627,22 +4066,17 @@ export class PseudoFWC {
     const gen1PbOff = this.sdac05001Word.bitValue(19);
     const gen2PbOff = this.sdac05010Word.bitValue(19);
 
-    this.engine1OnFor15s.write(this.engine1N2Sup.get() && this.engine1Master.get(), deltaTime);
-    this.engine2OnFor15s.write(this.engine2N2Sup.get() && this.engine2Master.get(), deltaTime);
-
-    const gen1LineContactorOff = this.sdac00201Word.bitValue(14);
-    const gen2LineContactorOff = this.sdac00210Word.bitValue(14);
-
-    this.gen1Inop.set(this.engine1OnFor15s.read() && gen1LineContactorOff);
-    this.gen2Inop.set(this.engine2OnFor15s.read() && gen2LineContactorOff);
-
     this.gen1FaultMemory.write(
       this.gen1FaultSetConfirmNode.write(!(idg1Disconnected || gen1PbOff) && this.gen1Inop.get(), deltaTime),
-      this.gen1LineContactorNotOffFor2s.write(!gen1LineContactorOff, deltaTime) || this.flightPhase110.get(), // TODO: Check ELEC EMER and SMOKE
+      this.gen1LineContactorNotOffFor2s.write(!gen1LineContactorOff, deltaTime) ||
+        this.flightPhase110.get() ||
+        this.elecEmergency.get(), // TODO: Check SMOKE
     );
     this.gen2FaultMemory.write(
       this.gen2FaultSetConfirmNode.write(!(idg2Disconnected || gen2PbOff) && this.gen2Inop.get(), deltaTime),
-      this.gen2LineContactorNotOffFor2s.write(!gen2LineContactorOff, deltaTime) || this.flightPhase110.get(), // TODO: Check ELEC EMER and SMOKE
+      this.gen2LineContactorNotOffFor2s.write(!gen2LineContactorOff, deltaTime) ||
+        this.flightPhase110.get() ||
+        this.elecEmergency.get(), // TODO: Check SMOKE
     );
 
     const gen1PbOffFor5Seconds = this.gen1PbOffConfirmNode.write(gen1PbOff, deltaTime);
@@ -3685,7 +4119,7 @@ export class PseudoFWC {
     this.gen2NotOperating.set(gen2NotOperating);
     this.gen12NotOperating.set(gen12NotOperating);
 
-    this.gen12NotOperatingPhase3Pulse.write(this.fwcFlightPhase.get() === 3 && this.gen12NotOperating.get(), deltaTime);
+    this.gen12NotOperatingPhase3Pulse.write(this.fwcFlightPhase.get() === 3 && this.gen12NotOperating.get());
 
     const gen1FaultPart2 =
       this.gen12NotOperatingPhase3Pulse.read() ||
@@ -3693,20 +4127,19 @@ export class PseudoFWC {
     const gen2FaultPart2 = gen1FaultPart2;
 
     this.gen1FaultWarning.set(this.gen1FaultMemory.read() && !gen1FaultPart2);
-    this.gen1PbNotOffPulseNode.write(!gen1PbOff, deltaTime);
+    this.gen1PbNotOffPulseNode.write(!gen1PbOff);
     this.gen1CycleMemoryNode.write(
       this.gen1FaultMemory.read() && this.gen1PbNotOffPulseNode.read(),
       !this.gen1FaultMemory.read() || this.flightPhase110.get(),
     );
 
     this.gen2FaultWarning.set(this.gen2FaultMemory.read() && !gen2FaultPart2);
-    this.gen2PbNotOffPulseNode.write(!gen2PbOff, deltaTime);
+    this.gen2PbNotOffPulseNode.write(!gen2PbOff);
     this.gen2CycleMemoryNode.write(
       this.gen2FaultMemory.read() && this.gen2PbNotOffPulseNode.read(),
       !this.gen2FaultMemory.read() || this.flightPhase110.get(),
     );
 
-    this.genApuInop.set(this.sdac05201Word.bitValue(12) && this.sdac03701Word.bitValue(19));
     this.apuGenFaultWarning.set(
       this.apuGenFaultMemory.write(
         this.apuGenFaultConfirmNode.write(!this.sdac05201Word.bitValue(14) && this.genApuInop.get(), deltaTime),
@@ -3717,7 +4150,7 @@ export class PseudoFWC {
         ),
       ),
     );
-    this.apuGenPbNotOffPulseNode.write(!this.sdac05201Word.bitValue(14), deltaTime);
+    this.apuGenPbNotOffPulseNode.write(!this.sdac05201Word.bitValue(14));
     this.apuGenCycleMemoryNode.write(
       this.apuGenFaultMemory.read() && this.apuGenPbNotOffPulseNode.read(),
       !this.apuGenFaultMemory.read() || this.flightPhase110.get(),
@@ -3745,6 +4178,31 @@ export class PseudoFWC {
 
     this.idg1DisconnectedWarning.set(this.idg1DisconnectWarn.get() && !idg1DisconnectedWarningPart2);
     this.idg2DisconnectedWarning.set(this.idg2DisconnectWarn.get() && !idg2DisconnectedWarningPart2);
+
+    // TODO: Check SMOKE
+    this.elecEmerConfigWarning.set(this.elecEmergency.get() && !this.engDualFault.get());
+
+    this.elecEmerBusTieOffGen1ResetMemoryNode.write(
+      this.gen1PbNotOffPulseNode.read() && this.elecEmergency.get() && this.sdac00200Word.bitValue(21),
+      !this.elecEmergency.get(),
+    );
+    this.elecEmerBusTieOffGen2ResetMemoryNode.write(
+      this.gen2PbNotOffPulseNode.read() && this.elecEmergency.get() && this.sdac00200Word.bitValue(21),
+      !this.elecEmergency.get(),
+    );
+    this.elecEmerGenReset.set(
+      !(this.elecEmerBusTieOffGen1ResetMemoryNode.read() && this.elecEmerBusTieOffGen2ResetMemoryNode.read()),
+    );
+
+    this.elecEmerGen1ResetMemoryNode.write(
+      this.elecEmergency.get() && this.gen1PbNotOffPulseNode.read(),
+      !this.elecEmergency.get(),
+    );
+    this.elecEmerGen2ResetMemoryNode.write(
+      this.elecEmergency.get() && this.gen2PbNotOffPulseNode.read(),
+      !this.elecEmergency.get(),
+    );
+    this.elecEmerGen12Reset.set(!(this.elecEmerGen1ResetMemoryNode.read() && this.elecEmerGen2ResetMemoryNode.read()));
 
     /* NAV logic */
     const dmcLStdBit = this.dmcLeftDiscreteWord.get().bitValueOr(11, false) && fcu1Healthy;
@@ -3823,9 +4281,9 @@ export class PseudoFWC {
       dmcLeftIr3DiscreteWord.bitValue(23) ||
       (dmcLeftIr3DiscreteWord.bitValue(22) && this.alignTime === 1);
     this.irAlignProblem = ir1NotAligned || ir2NotAligned || ir3NotAligned;
-    this.ir1NotAlignedPulse.write(ir1NotAligned, deltaTime);
-    this.ir2NotAlignedPulse.write(ir2NotAligned, deltaTime);
-    this.ir3NotAlignedPulse.write(ir3NotAligned, deltaTime);
+    this.ir1NotAlignedPulse.write(ir1NotAligned);
+    this.ir2NotAlignedPulse.write(ir2NotAligned);
+    this.ir3NotAlignedPulse.write(ir3NotAligned);
     this.irNotAlignedWarning.set(
       this.irAlignProblem &&
         !this.ir1NotAlignedPulse.read() &&
@@ -3875,16 +4333,16 @@ export class PseudoFWC {
       this.lgDownlocked.get() ||
       (gearLeverSelectedDown && (slatsAbove25 || slatsPos.isNoComputedData() || slatsPos.isFailureWarning()));
     const altAlertFmgcInhibit =
-      (!this.fmgc1DiscreteWord4.get().isNormalOperation() &&
-        !this.fmgc2DiscreteWord4.get().isNormalOperation() &&
+      (!fmgc1DiscreteWord4.isNormalOperation() &&
+        !fmgc2DiscreteWord4.isNormalOperation() &&
         !this.fmgc1DiscreteWord1.get().isNormalOperation() &&
         !this.fmgc2DiscreteWord1.get().isNormalOperation()) ||
       this.fmgc1DiscreteWord1.get().bitValueOr(23, false) ||
       this.fmgc1DiscreteWord1.get().bitValueOr(22, false) ||
-      this.fmgc1DiscreteWord4.get().bitValueOr(14, false) ||
+      fmgc1DiscreteWord4.bitValueOr(14, false) ||
       this.fmgc2DiscreteWord1.get().bitValueOr(23, false) ||
       this.fmgc2DiscreteWord1.get().bitValueOr(22, false) ||
-      this.fmgc2DiscreteWord4.get().bitValueOr(14, false);
+      fmgc2DiscreteWord4.bitValueOr(14, false);
 
     const selectedAltChanged = this.fcuDiscreteWord1.get().bitValueOr(13, false);
 
@@ -3899,10 +4357,10 @@ export class PseudoFWC {
         !dmcLIsStd &&
         !dmcRIsStd);
 
-    this.altAlertInhibitPulse1.write(altDeltaBelow200 && altDeltaBelow750 && !altAlertGeneralInhibit, deltaTime);
-    this.altAlertInhibitPulse2.write(!altDeltaBelow200 && !altDeltaBelow750 && !altAlertGeneralInhibit, deltaTime);
-    this.altAlertInhibitPulse3.write(!altDeltaBelow200 && !altDeltaBelow750 && !altAlertGeneralInhibit, deltaTime);
-    this.altAlertInhibitPulse4.write(!altDeltaBelow200 && altDeltaBelow750 && !altAlertGeneralInhibit, deltaTime);
+    this.altAlertInhibitPulse1.write(altDeltaBelow200 && altDeltaBelow750 && !altAlertGeneralInhibit);
+    this.altAlertInhibitPulse2.write(!altDeltaBelow200 && !altDeltaBelow750 && !altAlertGeneralInhibit);
+    this.altAlertInhibitPulse3.write(!altDeltaBelow200 && !altDeltaBelow750 && !altAlertGeneralInhibit);
+    this.altAlertInhibitPulse4.write(!altDeltaBelow200 && altDeltaBelow750 && !altAlertGeneralInhibit);
     this.altAlertInhibitMtrig1.write(this.lgDownlocked.get(), deltaTime);
     this.altAlertInhibitMtrig2.write(selectedAltChanged, deltaTime);
 
@@ -3916,12 +4374,12 @@ export class PseudoFWC {
         this.altAlertInhibitMtrig2.read(),
     );
 
-    const groundOrTcasMode = apFdTcasModeEngaged || this.aircraftOnGround.get();
+    const groundOrTcasMode = apFdTcasModeEngaged || onGround;
     const altAlertBetween200And750 = altDeltaBelow750 && !altDeltaBelow200 && !altAlertGeneralInhibit;
     const altAlertBelow200And750 = altDeltaBelow750 && altDeltaBelow200 && !altAlertGeneralInhibit;
     const altAlertAbove200And750 = !altDeltaBelow750 && !altDeltaBelow200 && !altAlertGeneralInhibit;
 
-    this.altAlertPulse.write(apFdTcasModeEngaged, deltaTime);
+    this.altAlertPulse.write(apFdTcasModeEngaged);
     this.altAlertMtrig1.write(!anyApEngaged && this.altAlertPulse.read() && !altAlertGeneralInhibit, deltaTime);
     this.altAlertMtrig2.write(!anyApEngaged && altAlertBetween200And750, deltaTime);
 
@@ -3953,8 +4411,8 @@ export class PseudoFWC {
     this.fwcOut126.setBitValue(27, this.altAlertFlashing.get() || this.altAlertPulsing.get());
 
     // AP/FD Reversion Triple Click
-    this.modeReversionMtrig1.write(this.fmgc1DiscreteWord4.get().bitValueOr(28, false), deltaTime);
-    this.modeReversionMtrig2.write(this.fmgc2DiscreteWord4.get().bitValueOr(28, false), deltaTime);
+    this.modeReversionMtrig1.write(fmgc1DiscreteWord4.bitValueOr(28, false), deltaTime);
+    this.modeReversionMtrig2.write(fmgc2DiscreteWord4.bitValueOr(28, false), deltaTime);
     this.modeReversion.set(this.modeReversionMtrig1.read() || this.modeReversionMtrig2.read());
 
     /* SETTINGS */
@@ -4032,19 +4490,31 @@ export class PseudoFWC {
       const clearableFailures = this.failuresLeft.map((key) => {
         const value = this.ewdMessageFailures[key];
         const codeToReturn = value.whichCodeToReturn();
-        const code =
-          typeof codeToReturn === 'string' ? codeToReturn : value.codesToReturn[codeToReturn.find((e) => e !== null)];
-
-        return { key, group: getEwdMessageGroup(code), order: EwdMessageCodeOrder.get(code) ?? Infinity };
+        let code: string | null = null;
+        if (typeof codeToReturn === 'string') {
+          code = codeToReturn;
+        } else {
+          const found = codeToReturn.find((e) => e !== null);
+          if (found === undefined) {
+            console.warn('No valid return code found for failure ' + key);
+          } else {
+            code = value.codesToReturn[found];
+          }
+        }
+        if (code !== null) {
+          return { key, group: getEwdMessageGroup(code), order: EwdMessageCodeOrder.get(code) ?? Infinity };
+        }
       });
 
       let targetGroup: string | undefined;
       let bestOrder = Infinity;
 
       for (const failure of clearableFailures) {
-        if (failure.group !== undefined && failure.order < bestOrder) {
-          bestOrder = failure.order;
-          targetGroup = failure.group;
+        if (failure !== undefined) {
+          if (failure.group !== undefined && failure.order < bestOrder) {
+            bestOrder = failure.order;
+            targetGroup = failure.group;
+          }
         }
       }
 
@@ -4053,15 +4523,17 @@ export class PseudoFWC {
         let canClearTargetGroup = true;
 
         for (const item of clearableFailures) {
-          if (item.group === targetGroup) {
-            const timing = this.ewdFailureTiming.get(item.key);
+          if (item !== undefined) {
+            if (item.group === targetGroup) {
+              const timing = this.ewdFailureTiming.get(item.key);
 
-            if (timing === undefined || !timing.clearEligible) {
-              canClearTargetGroup = false;
-              break;
+              if (timing === undefined || !timing.clearEligible) {
+                canClearTargetGroup = false;
+                break;
+              }
+            } else {
+              remainingFailures.push(item.key);
             }
-          } else {
-            remainingFailures.push(item.key);
           }
         }
 
@@ -4090,14 +4562,14 @@ export class PseudoFWC {
     // Output logic
 
     this.landAsapRed.set(
-      !this.aircraftOnGround.get() &&
+      !onGround &&
         (this.fireButton1.get() ||
           this.eng1FireTest.get() ||
           this.fireButton2.get() ||
           this.eng2FireTest.get() ||
           this.fireButtonAPU.get() ||
           this.apuFireTest.get() ||
-          this.emergencyGeneratorOn.get() ||
+          this.elecEmergency.get() ||
           (this.engine1State.get() === EngineState.Off && this.engine2State.get() === EngineState.Off) ||
           (this.greenLP.get() && this.yellowLP.get()) ||
           (this.yellowLP.get() && this.blueLP.get()) ||
@@ -4144,12 +4616,14 @@ export class PseudoFWC {
     for (const [key, value] of Object.entries(this.ewdMessageFailures)) {
       // new warning?
       const newWarning =
+        (value.side === undefined && !this.specialCodes.includes(key)) ||
         (value.side === 'LEFT' && !this.failuresLeft.includes(key) && !recallFailureKeys.includes(key)) ||
         (value.side === 'RIGHT' && !this.failuresRight.includes(key));
 
       if (newWarning && value.flightPhaseInhib.some((e) => e === flightPhase)) {
         continue;
       }
+      const auralWarning = value.auralWarning?.get();
 
       if (
         value.simVarIsActive.get() &&
@@ -4176,7 +4650,7 @@ export class PseudoFWC {
           if (value.failure === 2) {
             this.requestMasterCautionFromFaults = true;
           }
-          if (value.auralWarning?.get() === FwcAuralWarning.CChord) {
+          if (auralWarning === FwcAuralWarning.CChord) {
             this.cChordActive.set(true);
           }
         }
@@ -4186,13 +4660,13 @@ export class PseudoFWC {
         }
 
         // if the warning is the same as the aural
-        if (value.auralWarning === undefined && value.failure === 3) {
+        if (auralWarning === undefined && value.failure === 3) {
           if (newWarning) {
             this.auralCrcActive.set(true);
           }
           auralCrcKeys.push(key);
         }
-        if (value.auralWarning === undefined && value.failure === 2) {
+        if (auralWarning === undefined && value.failure === 2) {
           if (newWarning) {
             this.auralSingleChimePending = true;
           }
@@ -4205,14 +4679,18 @@ export class PseudoFWC {
 
         const newCode: string[] = [];
         if (!recallFailureKeys.includes(key)) {
-          const codeToReturn = value.whichCodeToReturn();
-          if (typeof codeToReturn === 'string') {
-            newCode.push(codeToReturn);
-          } else {
-            const codeIndex = codeToReturn.filter((e) => e !== null);
-            codeIndex.forEach((e: number) => {
-              newCode.push(value.codesToReturn[e]);
-            });
+          const codeToReturn = value.whichCodeToReturn !== undefined ? value.whichCodeToReturn() : undefined;
+          if (codeToReturn !== undefined) {
+            if (typeof codeToReturn === 'string') {
+              newCode.push(codeToReturn);
+            } else {
+              if (value.codesToReturn !== undefined) {
+                const codeIndex = codeToReturn.filter((e) => e !== null);
+                codeIndex.forEach((e: number) => {
+                  newCode.push(value.codesToReturn![e]);
+                });
+              }
+            }
           }
 
           if (value.sysPage !== EcamSysPage.NONE) {
@@ -4220,37 +4698,39 @@ export class PseudoFWC {
             failureSysPageItems.push({ order, sysPage: value.sysPage });
           }
         }
-        if (value.side === 'LEFT') {
-          tempFailureArrayLeft = tempFailureArrayLeft.concat(newCode);
-        } else {
-          tempFailureArrayRight = tempFailureArrayRight.concat(newCode);
+        if (value.side !== undefined) {
+          if (value.side === 'LEFT') {
+            tempFailureArrayLeft = tempFailureArrayLeft.concat(newCode);
+          } else {
+            tempFailureArrayRight = tempFailureArrayRight.concat(newCode);
+          }
         }
       }
 
-      if (value.auralWarning?.get() === FwcAuralWarning.Crc) {
+      if (auralWarning === FwcAuralWarning.Crc) {
         if (!this.auralCrcKeys.includes(key)) {
           this.auralCrcActive.set(true);
         }
         auralCrcKeys.push(key);
       }
 
-      if (value.auralWarning?.get() === FwcAuralWarning.SingleChime) {
+      if (auralWarning === FwcAuralWarning.SingleChime) {
         if (!this.auralScKeys.includes(key)) {
           this.auralSingleChimePending = true;
         }
         auralScKeys.push(key);
       }
 
-      if (value.auralWarning?.get() === FwcAuralWarning.CavalryCharge) {
+      if (auralWarning === FwcAuralWarning.CavalryCharge) {
         auralCavchargeKeys.push(key);
       }
 
-      if (newWarning && value.auralWarning?.get() === FwcAuralWarning.TripleClick) {
+      if (newWarning && auralWarning === FwcAuralWarning.TripleClick) {
         this.soundManager.enqueueSound('pause0p8s');
         this.soundManager.enqueueSound('tripleClick');
       }
 
-      if (value.auralWarning?.get() === FwcAuralWarning.CChord) {
+      if (auralWarning === FwcAuralWarning.CChord) {
         auralCChordKeys.push(key);
       }
     }
@@ -4286,7 +4766,6 @@ export class PseudoFWC {
 
     this.failuresRight.length = 0;
     this.failuresRight.push(...failureKeysRight);
-
     if (tempFailureArrayLeft.length > 0) {
       this.ewdMessageLinesLeft.forEach((l, i) => l.set(orderedFailureArrayLeft[i]));
     }
@@ -4298,21 +4777,25 @@ export class PseudoFWC {
         !value.flightPhaseInhib.some((e) => e === flightPhase)
       ) {
         const newCode: string[] = [];
-        const codeToReturn = value.whichCodeToReturn();
-        if (typeof codeToReturn === 'string') {
-          newCode.push(codeToReturn);
-        } else {
-          const codeIndex = codeToReturn.filter((e) => e !== null);
-          codeIndex.forEach((e: number) => {
-            newCode.push(value.codesToReturn[e]);
-          });
+        const codeToReturn = value.whichCodeToReturn !== undefined ? value.whichCodeToReturn() : undefined;
+        if (codeToReturn !== undefined) {
+          if (typeof codeToReturn === 'string') {
+            newCode.push(codeToReturn);
+          } else {
+            if (value.codesToReturn !== undefined) {
+              const codeIndex = codeToReturn.filter((e) => e !== null);
+              codeIndex.forEach((e: number) => {
+                newCode.push(value.codesToReturn![e]);
+              });
+            }
+          }
         }
 
         if (value.side === 'LEFT' && !failLeft) {
           tempMemoArrayLeft = tempMemoArrayLeft.concat(newCode);
         }
-        if (value.side === 'RIGHT') {
-          const tempArrayRight = tempMemoArrayRight.filter((e) => !value.codesToReturn.includes(e));
+        if (value.side === 'RIGHT' && value.codesToReturn !== undefined) {
+          const tempArrayRight = tempMemoArrayRight.filter((e) => !value.codesToReturn!.includes(e));
           tempMemoArrayRight = tempArrayRight.concat(newCode);
         }
       }
@@ -4603,6 +5086,39 @@ export class PseudoFWC {
       side: 'LEFT',
       cancel: false,
     },
+    2200205: {
+      // FAC 1+2 FAULT
+      flightPhaseInhib: [4, 5, 7, 8],
+      simVarIsActive: this.fac12FaultWarning,
+      whichCodeToReturn: () => [0, 1, 2, 3, 4, 5, 6],
+      codesToReturn: ['220020501', '220020502', '220020503', '220020504', '220020505', '220020506', '220020507'],
+      memoInhibit: () => false,
+      failure: 2,
+      sysPage: EcamSysPage.NONE,
+      side: 'LEFT',
+    },
+    2200200: {
+      // FAC 1 FAULT
+      flightPhaseInhib: [3, 4, 5, 7, 8],
+      simVarIsActive: this.fac1FaultWarning,
+      whichCodeToReturn: () => [0, 1, 2, 3],
+      codesToReturn: ['220020001', '220020002', '220020003', '220020004'],
+      memoInhibit: () => false,
+      failure: 2,
+      sysPage: EcamSysPage.NONE,
+      side: 'LEFT',
+    },
+    2200195: {
+      // FAC 2 FAULT
+      flightPhaseInhib: [3, 4, 5, 7, 8],
+      simVarIsActive: this.fac2FaultWarning,
+      whichCodeToReturn: () => [0, 1, 2, 3],
+      codesToReturn: ['220019501', '220019502', '220019503', '220019504'],
+      memoInhibit: () => false,
+      failure: 2,
+      sysPage: EcamSysPage.NONE,
+      side: 'LEFT',
+    },
     2200202: {
       // FCU 1+2 FAULT
       flightPhaseInhib: [3, 4, 5, 7, 8],
@@ -4670,6 +5186,54 @@ export class PseudoFWC {
       side: 'LEFT',
     },
     // 24 - ELECTRICAL
+    2400031: {
+      // ELEC EMER CONFIG
+      flightPhaseInhib: [4, 8],
+      simVarIsActive: this.elecEmerConfigWarning,
+      whichCodeToReturn: () => [
+        0,
+        this.sdac00101Word.bitValue(28) && !this.aircraftOnGround.get() ? 1 : null,
+        this.elecEmerGen12Reset.get() ? 2 : null,
+        this.elecEmerGenReset.get() ? 3 : null,
+        !this.sdac00200Word.bitValue(21) && this.elecEmerGenReset.get() ? 4 : null,
+        this.elecEmerGenReset.get() ? 5 : null,
+        !this.sdac00410Word.bitValue(27) ? 6 : null,
+        this.engSelectorPosition.get() !== 2 ? 7 : null,
+        8,
+        !this.aircraftOnGround.get() ? 9 : null,
+        !this.aircraftOnGround.get() ? 10 : null,
+        this.ltp['07C'] && !this.aircraftOnGround.get() ? 11 : null,
+        this.sdac00200Word.bitValue(21) ? 12 : null,
+        !this.aircraftOnGround.get() ? 13 : null,
+        !(this.sdac00300Word.bitValue(14) && this.sdac00300Word.bitValue(19)) && !this.aircraftOnGround.get()
+          ? 14
+          : null,
+        // TODO: Check increased fuel consumpt and fms pred unreliable for 15 and 16
+      ],
+      codesToReturn: [
+        '240003101',
+        '240003102',
+        '240003103',
+        '240003104',
+        '240003105',
+        '240003106',
+        '240003107',
+        '240003108',
+        '240003109',
+        '240003110',
+        '240003111',
+        '240003112',
+        '240003113',
+        '240003114',
+        '240003115',
+        '240003116',
+        '240003117',
+      ],
+      memoInhibit: () => false,
+      failure: 3,
+      sysPage: EcamSysPage.ELECAC,
+      side: 'LEFT',
+    },
     2400600: {
       // BAT 1 OFF
       flightPhaseInhib: [1, 3, 4, 5, 7, 8, 10],
@@ -4690,6 +5254,17 @@ export class PseudoFWC {
       memoInhibit: () => false,
       failure: 1,
       sysPage: EcamSysPage.ELECAC,
+      side: 'LEFT',
+    },
+    2400620: {
+      // EMER GEN 1 LINE OFF
+      flightPhaseInhib: [1, 3, 4, 5, 7, 8, 9, 10],
+      simVarIsActive: this.emerGen1LineOffWarning,
+      whichCodeToReturn: () => [0],
+      codesToReturn: ['240062001'],
+      memoInhibit: () => false,
+      failure: 1,
+      sysPage: EcamSysPage.NONE,
       side: 'LEFT',
     },
     2400001: {
@@ -4966,7 +5541,7 @@ export class PseudoFWC {
       simVarIsActive: this.engDualFault,
       whichCodeToReturn: () => [
         0,
-        !this.emergencyGeneratorOn.get() ? 1 : null,
+        !this.sdac00410Word.bitValue(27) ? 1 : null,
         5,
         !(this.apuMasterSwitch.get() === 1 || this.apuAvail.get() === 1) && this.radioAlt.get() < 2500 ? 6 : null,
         this.thr1TLA.get() > 0 || this.thr2TLA.get() > 0 ? 7 : null,
@@ -5694,7 +6269,8 @@ export class PseudoFWC {
       // COND CTL 1-A FAULT
       flightPhaseInhib: [2, 3, 4, 5, 6, 7, 8, 9],
       simVarIsActive: MappedSubject.create(
-        ([acsc1Lane1Fault, acsc1Lane2Fault]) => acsc1Lane1Fault && !acsc1Lane2Fault,
+        ([elecEmergency, acsc1Lane1Fault, acsc1Lane2Fault]) => !elecEmergency && acsc1Lane1Fault && !acsc1Lane2Fault,
+        this.elecEmergency,
         this.acsc1Lane1Fault,
         this.acsc1Lane2Fault,
       ),
@@ -5709,7 +6285,8 @@ export class PseudoFWC {
       // COND CTL 1-B FAULT
       flightPhaseInhib: [2, 3, 4, 5, 6, 7, 8, 9],
       simVarIsActive: MappedSubject.create(
-        ([acsc1Lane1Fault, acsc1Lane2Fault]) => !acsc1Lane1Fault && acsc1Lane2Fault,
+        ([elecEmergency, acsc1Lane1Fault, acsc1Lane2Fault]) => !elecEmergency && !acsc1Lane1Fault && acsc1Lane2Fault,
+        this.elecEmergency,
         this.acsc1Lane1Fault,
         this.acsc1Lane2Fault,
       ),
@@ -5724,7 +6301,8 @@ export class PseudoFWC {
       // COND CTL 2-A FAULT
       flightPhaseInhib: [2, 3, 4, 5, 6, 7, 8, 9],
       simVarIsActive: MappedSubject.create(
-        ([acsc2Lane1Fault, acsc2Lane2Fault]) => acsc2Lane1Fault && !acsc2Lane2Fault,
+        ([elecEmergency, acsc2Lane1Fault, acsc2Lane2Fault]) => !elecEmergency && acsc2Lane1Fault && !acsc2Lane2Fault,
+        this.elecEmergency,
         this.acsc2Lane1Fault,
         this.acsc2Lane2Fault,
       ),
@@ -5739,7 +6317,8 @@ export class PseudoFWC {
       // COND CTL 2-B FAULT
       flightPhaseInhib: [2, 3, 4, 5, 6, 7, 8, 9],
       simVarIsActive: MappedSubject.create(
-        ([acsc2Lane1Fault, acsc2Lane2Fault]) => !acsc2Lane1Fault && acsc2Lane2Fault,
+        ([elecEmergency, acsc2Lane1Fault, acsc2Lane2Fault]) => !elecEmergency && !acsc2Lane1Fault && acsc2Lane2Fault,
+        this.elecEmergency,
         this.acsc2Lane1Fault,
         this.acsc2Lane2Fault,
       ),
@@ -5933,8 +6512,8 @@ export class PseudoFWC {
       simVarIsActive: this.gearNotDownlocked,
       whichCodeToReturn: () => [
         0,
-        !this.gearNotDownlockedMemoryNode.read() ? 1 : null,
-        !this.gearNotDownlockedMemoryNode.read() ? 2 : null,
+        !this.gearNotDownlockedRecycleMemoryNode.read() ? 1 : null,
+        !this.gearNotDownlockedRecycleMemoryNode.read() ? 2 : null,
         3,
         4,
       ],
@@ -5972,6 +6551,47 @@ export class PseudoFWC {
       side: 'LEFT',
       cancel: true,
     },
+    3200130: {
+      // GEAR NOT UPLOCKED
+      // The A330 has two procedures, depending on whether the gear rests on the closed doors or a door is not closed
+      flightPhaseInhib: [3, 4, 7, 8, 9, 10],
+      simVarIsActive: this.gearNotUplockedWarning,
+      whichCodeToReturn: () => {
+        const gearRestsOnDoors = !this.gearLockedUp.get() && !this.lgDownlocked.get() && !this.lgDoorNotClosed.get();
+        const recycle = !gearRestsOnDoors && !this.gearNotUplockedRecycleMemoryNode.read();
+        const selectDown = !gearRestsOnDoors && !this.lgDownlockedFor10Seconds.read();
+        const inFlightWithEngine = !this.aircraftOnGround.get() && !this.engine1And2NotRunningInAirFor5Seconds.read();
+
+        return [
+          0,
+          !gearRestsOnDoors && !this.lgDownlocked.get() ? 1 : null,
+          (recycle || selectDown) && this.adr123CasAbove250Kts.get() ? 2 : null,
+          recycle ? 3 : null,
+          recycle && selectDown ? 4 : null,
+          selectDown ? 5 : null,
+          this.lgDownlocked.get() ? 6 : null,
+          gearRestsOnDoors ? 7 : null,
+          inFlightWithEngine ? 8 : null,
+          inFlightWithEngine ? 9 : null,
+        ];
+      },
+      codesToReturn: [
+        '320013001',
+        '320013002',
+        '320013010',
+        '320013003',
+        '320013004',
+        '320013005',
+        '320013006',
+        '320013007',
+        '320013008',
+        '320013009',
+      ],
+      memoInhibit: () => false,
+      failure: 2,
+      sysPage: EcamSysPage.WHEEL,
+      side: 'LEFT',
+    },
     3200180: {
       // LGCIU 1 FAULT
       flightPhaseInhib: [3, 4, 5, 7, 8],
@@ -5997,12 +6617,7 @@ export class PseudoFWC {
     3200195: {
       // LGCIU 1+2 FAULT
       flightPhaseInhib: [4, 5, 7, 8],
-      simVarIsActive: MappedSubject.create(
-        ([lgciu12Fault, dc2BusPowered, dcESSBusPowered]) => lgciu12Fault && dc2BusPowered && dcESSBusPowered,
-        this.lgciu12Fault,
-        this.dc2BusPowered,
-        this.dcESSBusPowered,
-      ),
+      simVarIsActive: this.lgciu12FaultWarning,
       whichCodeToReturn: () => [0, 1, 2],
       codesToReturn: ['320019501', '320019502', '320019503'],
       memoInhibit: () => false,
@@ -6028,11 +6643,7 @@ export class PseudoFWC {
     3400140: {
       // RA 1 FAULT
       flightPhaseInhib: [3, 4, 5, 7, 8],
-      simVarIsActive: MappedSubject.create(
-        ([height1Failed, ac1BusPowered]) => height1Failed && ac1BusPowered,
-        this.height1Failed,
-        this.ac1BusPowered,
-      ),
+      simVarIsActive: this.ra1Fault,
       whichCodeToReturn: () => [0],
       codesToReturn: ['340014001'],
       memoInhibit: () => false,
@@ -6043,11 +6654,7 @@ export class PseudoFWC {
     3400150: {
       // RA 2 FAULT
       flightPhaseInhib: [3, 4, 5, 7, 8],
-      simVarIsActive: MappedSubject.create(
-        ([height2Failed, ac2BusPowered]) => height2Failed && ac2BusPowered,
-        this.height2Failed,
-        this.ac2BusPowered,
-      ),
+      simVarIsActive: this.ra2Fault,
       whichCodeToReturn: () => [0],
       codesToReturn: ['340015001'],
       memoInhibit: () => false,
@@ -6083,26 +6690,14 @@ export class PseudoFWC {
       simVarIsActive: MappedSubject.create(SubscribableMapFunctions.and(), this.toConfigOrPhase3, this.brakesHot),
       whichCodeToReturn: () => [
         0,
-        !this.aircraftOnGround.get() ? 1 : null,
+        [1, 2].includes(this.fwcFlightPhase.get()) && !this.brakeFan.get() ? 1 : null,
         [1, 10].includes(this.fwcFlightPhase.get()) ? 2 : null,
-        !this.aircraftOnGround.get() ? 3 : null,
-        [1, 2].includes(this.fwcFlightPhase.get()) && !this.brakeFan.get() ? 4 : null,
-        this.aircraftOnGround.get() ? 5 : null,
+        this.aircraftOnGround.get() ? 3 : null,
+        !this.aircraftOnGround.get() ? 4 : null,
+        !this.aircraftOnGround.get() ? 5 : null,
         !this.aircraftOnGround.get() ? 6 : null,
-        !this.aircraftOnGround.get() ? 7 : null,
-        !this.aircraftOnGround.get() ? 8 : null,
       ],
-      codesToReturn: [
-        '320001001',
-        '320001002',
-        '320001003',
-        '320001004',
-        '320001005',
-        '320001006',
-        '320001007',
-        '320001008',
-        '320001009',
-      ],
+      codesToReturn: ['320001001', '320001005', '320001003', '320001006', '320001004', '320001002', '320001007'],
       memoInhibit: () => false,
       failure: 2,
       sysPage: EcamSysPage.WHEEL,
@@ -6163,6 +6758,17 @@ export class PseudoFWC {
       simVarIsActive: this.greenRvrOvht,
       whichCodeToReturn: () => [0, this.ptuAuto.get() ? 1 : null, this.eng1pumpPBisAuto.get() ? 2 : null],
       codesToReturn: ['290012801', '290012802', '290012803'],
+      memoInhibit: () => false,
+      failure: 2,
+      sysPage: EcamSysPage.HYD,
+      side: 'LEFT',
+    },
+    2900143: {
+      // RAT FAULT
+      flightPhaseInhib: [3, 4, 5, 6, 7, 8, 9],
+      simVarIsActive: this.ratFaultWarning,
+      whichCodeToReturn: () => [0],
+      codesToReturn: ['290014301'],
       memoInhibit: () => false,
       failure: 2,
       sysPage: EcamSysPage.HYD,
@@ -6288,10 +6894,8 @@ export class PseudoFWC {
       simVarIsActive: this.ldgMemo,
       whichCodeToReturn: () => [
         this.lgDownlocked.get() ? 1 : 0,
-        SimVar.GetSimVarValue('L:XMLVAR_SWITCH_OVHD_INTLT_NOSMOKING_Position', 'enum') !== 2 &&
-        SimVar.GetSimVarValue('A:CABIN SEATBELTS ALERT SWITCH', 'bool') === 1
-          ? 3
-          : 2,
+        !SimVar.GetSimVarValue('A:CABIN SEATBELTS ALERT SWITCH', 'bool') && !this.elecEmergency.get() ? 2 : null,
+        SimVar.GetSimVarValue('A:CABIN SEATBELTS ALERT SWITCH', 'bool') && !this.elecEmergency.get() ? 3 : null,
         SimVar.GetSimVarValue('L:A32NX_CABIN_READY', 'bool') ? 5 : 4,
         this.spoilersArmed.get() ? 7 : 6,
         !SimVar.GetSimVarValue('L:A32NX_GPWS_FLAPS3', 'bool') &&
@@ -6634,9 +7238,18 @@ export class PseudoFWC {
     '0000210': {
       // RAT OUT
       flightPhaseInhib: [],
-      simVarIsActive: this.ratDeployed.map((v) => v > 0),
+      simVarIsActive: this.ratOutMemo,
       whichCodeToReturn: () => [[1, 2].includes(this.fwcFlightPhase.get()) ? 1 : 0],
       codesToReturn: ['000021001', '000021002'],
+      memoInhibit: () => false,
+      side: 'RIGHT',
+    },
+    '0000310': {
+      // EMER GEN
+      flightPhaseInhib: [],
+      simVarIsActive: this.emerGenMemo,
+      whichCodeToReturn: () => [0],
+      codesToReturn: ['000031001'],
       memoInhibit: () => false,
       side: 'RIGHT',
     },
@@ -6794,17 +7407,17 @@ export class PseudoFWC {
       memoInhibit: () => false,
       side: 'RIGHT',
     },
-    '0000310': {
+    '0000315': {
       // TRUE NORTH REF
       flightPhaseInhib: [],
       simVarIsActive: this.trueNorthRef,
       whichCodeToReturn: () => [0],
-      codesToReturn: ['000031001'],
+      codesToReturn: ['000031501'],
       memoInhibit: () => this.toMemo.get() || this.ldgMemo.get(),
       side: 'LEFT',
     },
     '0000300': {
-      // GPWS FLAPS 3
+      // GPWS FLAP 3
       flightPhaseInhib: [],
       simVarIsActive: this.gpwsFlaps3,
       whichCodeToReturn: () => [0],

@@ -1,0 +1,8 @@
+{
+  "index": "./instrument.tsx",
+  "isInteractive": true,
+  "extraDeps": [
+    "../MsfsAvionicsCommon",
+    "/build-common/src/systems/instruments/src/popup"
+  ]
+}

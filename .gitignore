@@ -18,10 +18,11 @@
 !.prettierignore
 !.prettierrc
 
+!AGENTS.md
+!GEMINI.md
+!CLAUDE.md
+
 !igniter.config.mjs
-!a333x-igniter.config.mjs
-!a339x-igniter.config.mjs
-!su95x-igniter.config.mjs
 !jsconfig.json
 
 Cargo.toml
@@ -84,6 +85,7 @@ CMakeLists.txt
 /hdw-a339x/*
 /hdw-a339x/.env.local
 !/hdw-a339x/README.md
+!/hdw-a339x/AGENTS.md
 !/hdw-a339x/mach.config.js
 !/hdw-a339x/.env
 !/hdw-a339x/docs/
