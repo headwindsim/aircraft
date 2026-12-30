@@ -33,17 +33,23 @@ use systems::shared::{
     HydraulicColor, LgciuId, ProximityDetectorId,
 };
 use systems_wasm::aspects::ExecuteOn;
-use systems_wasm::{MsfsSimulationBuilder, Variable};
+use systems_wasm::{MsfsSimulationBuilder, Variable, VariableValue};
 use trimmable_horizontal_stabilizer::trimmable_horizontal_stabilizer;
 
 // GSX Pro reports state 7 while completing. Keep the payload driver in
 // Performing until Completed and never pass unknown values into its enum.
 thread_local! {
-    static BOARDING: msfs::legacy::NamedVariable = msfs::legacy::NamedVariable::from("FSDT_GSX_BOARDING_STATE");
-    static DEBOARDING: msfs::legacy::NamedVariable = msfs::legacy::NamedVariable::from("FSDT_GSX_DEBOARDING_STATE");
+    static BOARDING: VariableValue = VariableValue::from(&Variable::Named("FSDT_GSX_BOARDING_STATE".into(), false));
+    static DEBOARDING: VariableValue = VariableValue::from(&Variable::Named("FSDT_GSX_DEBOARDING_STATE".into(), false));
 }
 
-fn payload_state(value: f64) -> f64 {
+// Use the same platform-specific binding as systems_wasm. Read the unprefixed
+// GSX input separately from the simulator aspect with the same name.
+fn payload_state(input: &VariableValue) -> f64 {
+    let VariableValue::Named(variable) = input else {
+        return 0.;
+    };
+    let value = variable.get_value();
     match value as u8 {
         1..=6 => value,
         7 => 5.,
@@ -469,7 +475,7 @@ async fn systems(mut gauge: msfs::Gauge) -> Result<(), Box<dyn Error>> {
             Variable::named("GSX_PAYLOAD_SYNC_ENABLED"),
             |enabled| {
                 if enabled > 0. {
-                    BOARDING.with(|v| payload_state(v.get_value()))
+                    BOARDING.with(payload_state)
                 } else {
                     0.
                 }
@@ -481,7 +487,7 @@ async fn systems(mut gauge: msfs::Gauge) -> Result<(), Box<dyn Error>> {
             Variable::named("GSX_PAYLOAD_SYNC_ENABLED"),
             |enabled| {
                 if enabled > 0. {
-                    DEBOARDING.with(|v| payload_state(v.get_value()))
+                    DEBOARDING.with(payload_state)
                 } else {
                     0.
                 }
