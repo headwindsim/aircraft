@@ -8,10 +8,16 @@ import {
   usePersistentProperty,
   SENTRY_CONSENT_KEY,
   SentryConsentState,
-  isMsfs2024,
   usePersistentSetting,
   NXDataStoreSettings,
   useSimVar,
+  ConfigAtisSource,
+  ConfigMetarSource,
+  ConfigTafSource,
+  ConfigWeatherMap,
+  CONFIG_ATIS_WEATHER_SOURCES,
+  CONFIG_METAR_WEATHER_SOURCES,
+  CONFIG_TAF_WEATHER_SOURCES,
 } from '@flybywiresim/fbw-sdk-react';
 
 import { toast } from 'react-toastify';
@@ -24,12 +30,23 @@ import { ButtonType, SettingItem, SettingsPage } from '../Settings';
 import { AcarsConnector, AcarsClient } from '../../../../../datalink/router/src';
 import { CpdlcMessageDto } from '../../../../../datalink/router/src/webinterfaces/CpdlcMessageDto';
 
+const CONFIG_WEATHER_SOURCE_LABELS: Record<ConfigWeatherMap, string> = {
+  [ConfigWeatherMap.FAA]: 'FAA (US)',
+  [ConfigWeatherMap.IVAO]: 'IVAO',
+  [ConfigWeatherMap.MSFS]: 'MSFS',
+  [ConfigWeatherMap.NOAA]: 'NOAA',
+  [ConfigWeatherMap.PILOTEDGE]: 'PilotEdge',
+  [ConfigWeatherMap.VATSIM]: 'VATSIM',
+  [ConfigWeatherMap.BEYONDATC]: 'BeyondATC',
+  [ConfigWeatherMap.SAI]: 'SayIntentions.AI',
+};
+
 export const AtsuAocPage = () => {
   const aircraftProjectPrefix: string = process.env.AIRCRAFT_PROJECT_PREFIX.toUpperCase();
 
-  const [atisSource, setAtisSource] = usePersistentProperty('CONFIG_ATIS_SRC', 'FAA');
+  const [atisSource, setAtisSource] = usePersistentSetting('CONFIG_ATIS_SRC');
   const [metarSource, setMetarSource] = usePersistentSetting('CONFIG_METAR_SRC');
-  const [tafSource, setTafSource] = usePersistentProperty('CONFIG_TAF_SRC', isMsfs2024() ? 'MSFS' : 'NOAA');
+  const [tafSource, setTafSource] = usePersistentSetting('CONFIG_TAF_SRC');
   const [telexEnabled, setTelexEnabled] = usePersistentProperty('CONFIG_ONLINE_FEATURES_STATUS', 'DISABLED');
 
   const [hoppieUserId, setHoppieUserId] = usePersistentProperty('CONFIG_HOPPIE_USERID');
@@ -46,6 +63,14 @@ export const AtsuAocPage = () => {
 
   const [sentryEnabled, setSentryEnabled] = usePersistentProperty(SENTRY_CONSENT_KEY, SentryConsentState.Refused);
 
+  const isUnavailableAcarsWeatherSource = (source: ConfigAtisSource | ConfigMetarSource | ConfigTafSource) =>
+    (source === ConfigWeatherMap.SAI && acarsProvider !== 'SAI') ||
+    (source === ConfigWeatherMap.BEYONDATC && acarsProvider !== 'BATC');
+
+  const createWeatherSourceButtons = <T extends ConfigAtisSource | ConfigMetarSource | ConfigTafSource>(
+    sources: readonly T[],
+  ) => sources.map((source) => ({ name: CONFIG_WEATHER_SOURCE_LABELS[source], setting: source }));
+
   const getAcarsResponse = async (value: string): Promise<string> => {
     if (!value || value === '') {
       return value;
@@ -58,7 +83,10 @@ export const AtsuAocPage = () => {
         type: 'ping',
       };
 
-      await AcarsClient.getData(body);
+      const { response } = await AcarsClient.getData(body);
+      if (response === 'error {invalid logon code}') {
+        throw new Error(response);
+      }
       return value;
     } catch (err: any) {
       throw new Error(`Error: Unknown user ID: ${err.message || err}`);
@@ -87,39 +115,34 @@ export const AtsuAocPage = () => {
       });
   };
 
+  const isAcarsWeatherSource = (source: ConfigAtisSource | ConfigMetarSource) =>
+    source === ConfigWeatherMap.SAI || source === ConfigWeatherMap.BEYONDATC;
+
   const handleAcarsProviderChange = (provider: NXDataStoreSettings['ACARS_PROVIDER']) => {
     setAcarsProvider(provider);
+    if (provider === 'SAI') {
+      setAtisSource(ConfigWeatherMap.SAI);
+      setMetarSource(ConfigWeatherMap.SAI);
+      setTafSource(ConfigWeatherMap.SAI);
+    } else if (provider === 'BATC') {
+      setAtisSource(ConfigWeatherMap.BEYONDATC);
+      setMetarSource(ConfigWeatherMap.BEYONDATC);
+    } else {
+      // Only replace the sources that are no longer available, to keep what the user has selected
+      if (isAcarsWeatherSource(atisSource)) {
+        setAtisSource(ConfigWeatherMap.FAA);
+      }
+      if (isAcarsWeatherSource(metarSource)) {
+        setMetarSource(ConfigWeatherMap.MSFS);
+      }
+    }
+    if (provider !== 'SAI' && tafSource === ConfigWeatherMap.SAI) {
+      setTafSource(ConfigWeatherMap.MSFS);
+    }
     if (provider == 'NONE') {
       AcarsConnector.deactivateAcars();
     } else {
       AcarsConnector.activateAcars();
-    }
-
-    switch (provider) {
-      case 'BATC':
-        handleWeatherSource('BATC', 'ATIS');
-        handleWeatherSource('BATC', 'METAR');
-        break;
-
-      case 'SAI':
-        handleWeatherSource('SAI', 'ATIS');
-        handleWeatherSource('SAI', 'METAR');
-        handleWeatherSource('SAI', 'TAF');
-        break;
-
-      default:
-        if (atisSource === 'BATC' || atisSource === 'SAI') {
-          handleWeatherSource('FAA', 'ATIS');
-        }
-
-        if (metarSource === 'BATC' || metarSource === 'SAI') {
-          handleWeatherSource('MSFS', 'METAR');
-        }
-
-        if (tafSource === 'SAI') {
-          handleWeatherSource(isMsfs2024() ? 'MSFS' : 'NOAA', 'TAF');
-        }
-        break;
     }
   };
 
@@ -134,23 +157,11 @@ export const AtsuAocPage = () => {
     SimVar.SetSimVarValue('L:A339X_TRAFFIC_SELECTOR_DISPLAY_HIDE_CALLSIGN', 'number', entry === 'YES' ? 1 : 0);
   };
 
-  const atisSourceButtons: ButtonType[] = [
-    { name: 'FAA (US)', setting: 'FAA' },
-    { name: 'PilotEdge', setting: 'PILOTEDGE' },
-    { name: 'IVAO', setting: 'IVAO' },
-    { name: 'VATSIM', setting: 'VATSIM' },
-    ...(acarsProvider === 'BATC' ? [{ name: t('Settings.AtsuAoc.AcarsProviderBatc'), setting: 'BATC' }] : []),
-    ...(acarsProvider === 'SAI' ? [{ name: t('Settings.AtsuAoc.AcarsProviderSai'), setting: 'SAI' }] : []),
-  ];
+  const atisSourceButtons = createWeatherSourceButtons(CONFIG_ATIS_WEATHER_SOURCES);
+  const metarSourceButtons = createWeatherSourceButtons(CONFIG_METAR_WEATHER_SOURCES);
 
-  const metarSourceButtons: ButtonType[] = [
-    { name: 'MSFS', setting: 'MSFS' },
-    { name: 'NOAA', setting: 'NOAA' },
-    { name: 'PilotEdge', setting: 'PILOTEDGE' },
-    { name: 'VATSIM', setting: 'VATSIM' },
-    ...(acarsProvider === 'BATC' ? [{ name: t('Settings.AtsuAoc.AcarsProviderBatc'), setting: 'BATC' }] : []),
-    ...(acarsProvider === 'SAI' ? [{ name: t('Settings.AtsuAoc.AcarsProviderSai'), setting: 'SAI' }] : []),
-  ];
+  // SayIntentions.AI also provides TAFs, which FBW does not use
+  const tafSourceButtons = createWeatherSourceButtons([...CONFIG_TAF_WEATHER_SOURCES, ConfigWeatherMap.SAI]);
 
   const acarsProviderButtons = [
     { name: t('Settings.AtsuAoc.AcarsProviderNone'), setting: 'NONE' },
@@ -159,26 +170,17 @@ export const AtsuAocPage = () => {
     { name: t('Settings.AtsuAoc.AcarsProviderSai'), setting: 'SAI' },
   ] as const;
 
-  let tafSourceButtons: ButtonType[] = [
-    { name: 'MSFS', setting: 'MSFS' },
-    { name: 'NOAA', setting: 'NOAA' },
-    ...(acarsProvider === 'SAI' ? [{ name: t('Settings.AtsuAoc.AcarsProviderSai'), setting: 'SAI' }] : []),
-  ];
-
-  let trafficSourceButtons: ButtonType[] = [
+  const trafficSourceButtons: ButtonType[] = [
     { name: 'None', setting: 'NONE' },
     { name: 'MSFS', setting: 'SIM' },
     { name: 'VATSIM', setting: 'VATSIM' },
     { name: 'IVAO', setting: 'IVAO' },
   ];
 
-  let trafficDisplayButtons: ButtonType[] = [
+  const trafficDisplayButtons: ButtonType[] = [
     { name: 'No', setting: 'NO' },
     { name: 'Yes', setting: 'YES' },
   ];
-  if (!isMsfs2024()) {
-    tafSourceButtons = tafSourceButtons.slice(1);
-  }
 
   const { showModal } = useModals();
 
@@ -213,102 +215,20 @@ export const AtsuAocPage = () => {
     }
   };
 
-  function handleWeatherSource(source: string, type: string) {
-    if (type !== 'TAF') {
-      AcarsConnector.deactivateAcars();
-    }
+  const handleAtisSource = (source: ConfigAtisSource) => {
+    setAtisSource(source);
+  };
 
-    if (type === 'ATIS') {
-      setAtisSource(source);
-    } else if (type === 'METAR') {
-      setMetarSource(source as any);
-    } else if (type === 'TAF') {
-      setTafSource(source);
-    }
+  const handleMetarSource = (source: ConfigMetarSource) => {
+    setMetarSource(source);
+  };
 
-    if (type !== 'TAF') {
-      AcarsConnector.activateAcars();
-    }
-  }
+  const handleTafSource = (source: ConfigTafSource | ConfigWeatherMap.SAI) => {
+    setTafSource(source);
+  };
 
   return (
     <SettingsPage name={t('Settings.AtsuAoc.Title')}>
-      <SettingItem name={t('Settings.AtsuAoc.AtisAtcSource')}>
-        <SelectGroup>
-          {atisSourceButtons.map((button) => (
-            <SelectItem
-              key={button.setting}
-              onSelect={() => handleWeatherSource(button.setting, 'ATIS')}
-              selected={atisSource === button.setting}
-            >
-              {button.name}
-            </SelectItem>
-          ))}
-        </SelectGroup>
-      </SettingItem>
-      <SettingItem name={t('Settings.AtsuAoc.MetarSource')}>
-        <SelectGroup>
-          {metarSourceButtons.map((button) => (
-            <SelectItem
-              key={button.setting}
-              onSelect={() => handleWeatherSource(button.setting, 'METAR')}
-              selected={metarSource === button.setting}
-            >
-              {button.name}
-            </SelectItem>
-          ))}
-        </SelectGroup>
-      </SettingItem>
-      <SettingItem name={t('Settings.AtsuAoc.TafSource')}>
-        <SelectGroup>
-          {tafSourceButtons.map((button) => (
-            <SelectItem
-              key={button.setting}
-              onSelect={() => handleWeatherSource(button.setting, 'TAF')}
-              selected={tafSource === button.setting}
-            >
-              {button.name}
-            </SelectItem>
-          ))}
-        </SelectGroup>
-      </SettingItem>
-      <SettingItem name={t('Headwind.Settings.AtsuAoc.TrafficSource')}>
-        <SelectGroup>
-          {trafficSourceButtons.map((button) => (
-            <SelectItem
-              key={button.setting}
-              onSelect={() => handleTrafficSourceChange(button.setting)}
-              selected={trafficSource === button.setting}
-            >
-              {button.name}
-            </SelectItem>
-          ))}
-        </SelectGroup>
-      </SettingItem>
-      <SettingItem name={t('Headwind.Settings.AtsuAoc.TrafficHideCallsign')}>
-        <SelectGroup>
-          {trafficDisplayButtons.map((button) => (
-            <SelectItem
-              key={button.setting}
-              onSelect={() => handleTrafficDefaultChange(button.setting)}
-              selected={trafficDisplayHideCallsign === button.setting}
-            >
-              {button.name}
-            </SelectItem>
-          ))}
-        </SelectGroup>
-      </SettingItem>
-      <SettingItem name={t('Settings.AtsuAoc.ErrorReporting')}>
-        <Toggle
-          value={sentryEnabled === SentryConsentState.Given}
-          onToggle={(toggleValue) => handleSentryToggle(toggleValue)}
-        />
-      </SettingItem>
-
-      <SettingItem name={t('Settings.AtsuAoc.Telex')}>
-        <Toggle value={telexEnabled === 'ENABLED'} onToggle={(toggleValue) => handleTelexToggle(toggleValue)} />
-      </SettingItem>
-
       <SettingItem name={t('Settings.AtsuAoc.HoppieProvider')}>
         <div className="flex items-center">
           {acarsProvider !== 'NONE' && (
@@ -356,6 +276,86 @@ export const AtsuAocPage = () => {
           />
         </SettingItem>
       )}
+      <SettingItem name={t('Settings.AtsuAoc.AtisAtcSource')}>
+        <SelectGroup>
+          {atisSourceButtons
+            .filter((button) => !isUnavailableAcarsWeatherSource(button.setting))
+            .map((button) => (
+              <SelectItem
+                key={button.setting}
+                onSelect={() => handleAtisSource(button.setting)}
+                selected={atisSource === button.setting}
+              >
+                {button.name}
+              </SelectItem>
+            ))}
+        </SelectGroup>
+      </SettingItem>
+      <SettingItem name={t('Settings.AtsuAoc.MetarSource')}>
+        <SelectGroup>
+          {metarSourceButtons
+            .filter((button) => !isUnavailableAcarsWeatherSource(button.setting))
+            .map((button) => (
+              <SelectItem
+                key={button.setting}
+                onSelect={() => handleMetarSource(button.setting)}
+                selected={metarSource === button.setting}
+              >
+                {button.name}
+              </SelectItem>
+            ))}
+        </SelectGroup>
+      </SettingItem>
+      <SettingItem name={t('Settings.AtsuAoc.TafSource')}>
+        <SelectGroup>
+          {tafSourceButtons
+            .filter((button) => !isUnavailableAcarsWeatherSource(button.setting))
+            .map((button) => (
+              <SelectItem
+                key={button.setting}
+                onSelect={() => handleTafSource(button.setting)}
+                selected={tafSource === button.setting}
+              >
+                {button.name}
+              </SelectItem>
+            ))}
+        </SelectGroup>
+      </SettingItem>
+      <SettingItem name={t('Headwind.Settings.AtsuAoc.TrafficSource')}>
+        <SelectGroup>
+          {trafficSourceButtons.map((button) => (
+            <SelectItem
+              key={button.setting}
+              onSelect={() => handleTrafficSourceChange(button.setting)}
+              selected={trafficSource === button.setting}
+            >
+              {button.name}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SettingItem>
+      <SettingItem name={t('Headwind.Settings.AtsuAoc.TrafficHideCallsign')}>
+        <SelectGroup>
+          {trafficDisplayButtons.map((button) => (
+            <SelectItem
+              key={button.setting}
+              onSelect={() => handleTrafficDefaultChange(button.setting)}
+              selected={trafficDisplayHideCallsign === button.setting}
+            >
+              {button.name}
+            </SelectItem>
+          ))}
+        </SelectGroup>
+      </SettingItem>
+      <SettingItem name={t('Settings.AtsuAoc.ErrorReporting')}>
+        <Toggle
+          value={sentryEnabled === SentryConsentState.Given}
+          onToggle={(toggleValue) => handleSentryToggle(toggleValue)}
+        />
+      </SettingItem>
+      <SettingItem name={t('Settings.AtsuAoc.Telex')}>
+        <Toggle value={telexEnabled === 'ENABLED'} onToggle={(toggleValue) => handleTelexToggle(toggleValue)} />
+      </SettingItem>
     </SettingsPage>
   );
 };

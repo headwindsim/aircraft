@@ -53,8 +53,8 @@ import { A339XEcpBusPublisher } from '../shared/src/publishers/A339XEcpBusPublis
  */
 class ExtrasHost extends BaseInstrument {
   private static readonly flightDeckBounds: FlightDeckBounds = {
-    minX: -1.10,
-    maxX: 1.10,
+    minX: -1.1,
+    maxX: 1.1,
     minY: 0.6,
     maxY: 2.8,
     minZ: 19.1,

@@ -2,24 +2,13 @@
 //
 // SPDX-License-Identifier: GPL-3.0
 
-import {
-  FSComponent,
-  ComponentProps,
-  Subscribable,
-  VNode,
-  Subject,
-  EventBus,
-  ConsumerSubject,
-  InstrumentBackplane,
-  Clock,
-  AdcPublisher,
-} from '@microsoft/msfs-sdk';
+import { FSComponent, ComponentProps, VNode, Subject, EventBus } from '@microsoft/msfs-sdk';
 
 import { NDPage } from '../NDPage';
 
 import { UpperDisplay } from '@ewd/UpperDisplay';
 
-export interface EngModePageProps<T extends number> extends ComponentProps {
+export interface EngModePageProps<_T extends number> extends ComponentProps {
   bus: EventBus;
 }
 

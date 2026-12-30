@@ -5,7 +5,7 @@ import React, { useEffect, useState } from 'react';
 import {
   usePersistentProperty,
   useSessionStorage,
-  AircraftGithubVersionChecker,
+  AircraftCdnVersionChecker,
   BuildInfo,
   SentryConsentState,
   SENTRY_CONSENT_KEY,
@@ -76,7 +76,7 @@ export const AboutPage = () => {
   useViewListenerEvent('JS_LISTENER_COMMUNITY', 'SetGamercardInfo', onSetPlayerData);
 
   useEffect(() => {
-    AircraftGithubVersionChecker.getBuildInfo(process.env.AIRCRAFT_PROJECT_PREFIX).then((info) => setBuildInfo(info));
+    AircraftCdnVersionChecker.getBuildInfo(process.env.AIRCRAFT_PROJECT_PREFIX).then((info) => setBuildInfo(info));
   }, [process.env.AIRCRAFT_PROJECT_PREFIX]);
 
   return (

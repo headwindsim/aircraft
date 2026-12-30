@@ -24,6 +24,9 @@ const getBranchPreFix = () => {
 
 const version = 'v' + packageInfo.version + `-${getBranchPreFix()}` + `.${buildInfo?.shortHash ?? 'unknown'}`;
 
+// Only set by the workflows that upload to the CDN, so local and pull request builds are never checked for updates.
+const cdnPath = process.env.CDN_BUCKET_DESTINATION || '';
+
 const object = {
   built,
   ref: buildInfo?.ref ?? '',
@@ -32,6 +35,9 @@ const object = {
   event_name: buildInfo?.event ?? 'manual',
   pretty_release_name: buildInfo?.releaseName ?? '',
   version: version ?? '',
+  cdn_path: cdnPath,
+  // Has to match the version in the modules.json, which the fragment scripts take from the same file.
+  cdn_version: cdnPath ? require('./fragmenter_version').version : '',
 };
 
 const outDirArg = process.argv[2];

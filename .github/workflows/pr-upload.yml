@@ -1,0 +1,119 @@
+name: Upload PR for Installer QA
+on:
+  workflow_run:
+    workflows: ['PR Tests & Build (FS2020)', 'PR Tests & Build (FS2024)']
+    types:
+      - completed
+
+jobs:
+  upload-pr:
+    runs-on: ubuntu-latest
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    name: Upload PR for Installer QA
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    steps:
+      - name: Maximize space
+        uses: AdityaGarg8/remove-unwanted-software@v5.1
+        with:
+          remove-android: 'true'
+          remove-dotnet: 'true'
+          remove-haskell: 'true'
+          remove-codeql: 'true'
+          remove-large-packages: 'true'
+          remove-cached-tools: 'true'
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rclone
+      - name: Download PR metadata
+        uses: actions/download-artifact@v5
+        with:
+          name: pr-metadata
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.event.workflow_run.id }}
+      - name: Load PR info
+        id: pr
+        run: |
+          PR_NUMBER=$(jq -r '.number' pr.json)
+          PR_TITLE=$(jq -r '.title' pr.json)
+          PR_BODY=$(jq -r '.body // ""' pr.json)
+
+          # The number becomes part of the CDN path, so the text of a pull request must not be able to change it
+          [[ "$PR_NUMBER" =~ ^[0-9]+$ ]] || { echo "Invalid PR number"; exit 1; }
+          DELIMITER="EOF_$(openssl rand -hex 16)"
+
+          {
+            echo "number=$PR_NUMBER"
+            echo "title<<$DELIMITER"
+            echo "$PR_TITLE"
+            echo "$DELIMITER"
+            echo "body<<$DELIMITER"
+            echo "$PR_BODY"
+            echo "$DELIMITER"
+          } >> "$GITHUB_OUTPUT"
+      - name: Checkout trusted source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Download PR artifacts
+        uses: actions/download-artifact@v5
+        with:
+          # By name, because a pattern that matches only one artifact does not create a folder for it
+          name: build-modules-a339x
+          path: /tmp/artifacts/build-modules-a339x
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.event.workflow_run.id }}
+        continue-on-error: true
+      - name: Check artifacts
+        id: artifacts
+        run: |
+            if [ -d "/tmp/artifacts" ] && [ "$(ls -A /tmp/artifacts)" ]; then
+            echo "found=true" >> $GITHUB_OUTPUT
+            else
+            echo "found=false" >> $GITHUB_OUTPUT
+            fi
+      - name: Configure rclone for Cloudflare R2
+        if: steps.artifacts.outputs.found == 'true'
+        run: |
+            mkdir -p ~/.config/rclone
+            cat > ~/.config/rclone/rclone.conf <<EOF
+            [cloudflare-r2]
+            type = s3
+            provider = Cloudflare
+            env_auth = false
+            access_key_id = ${{ secrets.CLOUDFLARE_R2_ACCESS_KEY_ID }}
+            secret_access_key = ${{ secrets.CLOUDFLARE_R2_SECRET_ACCESS_KEY }}
+            endpoint = ${{ secrets.CLOUDFLARE_R2_ENDPOINT }}
+            region = auto
+            EOF
+      - name: Upload A339X to CloudFlare CDN (Installer)
+        if: steps.artifacts.outputs.found == 'true'
+        env:
+          CLOUDFLARE_CDN_ZONE_ID: ${{ secrets.CLOUDFLARE_CDN_ZONE_ID }}
+          CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
+          CDN_BUCKET_DESTINATION: addons/${{ contains(github.event.workflow_run.name, 'FS2024') && 'msfs2024' || 'msfs2020' }}/a339x/pr-${{ steps.pr.outputs.number }}
+        run: |
+          ./scripts/cdn.sh /tmp/artifacts/build-modules-a339x $CDN_BUCKET_DESTINATION
+      - name: Lock QA config
+        if: steps.artifacts.outputs.found == 'true'
+        run: ./scripts/acquire_lock.sh installer/qa-config/.lock
+      - name: Add QA config entry
+        if: steps.artifacts.outputs.found == 'true'
+        env:
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          PR_TITLE: ${{ steps.pr.outputs.title }}
+          PR_BODY: ${{ steps.pr.outputs.body }}
+          ADDON_KEYS: ${{ contains(github.event.workflow_run.name, 'FS2024') && 'a339x-msfs2024' || 'a339x-msfs2020' }}
+          CLOUDFLARE_CDN_ZONE_ID: ${{ secrets.CLOUDFLARE_CDN_ZONE_ID }}
+          CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
+          CDN_BUCKET_DESTINATION: installer/qa-config
+        run: |
+          node ./scripts/add_qa_config.js
+          ./scripts/cdn.sh ./qa-config $CDN_BUCKET_DESTINATION
+      - name: Release QA config lock
+        if: always()
+        run: ./scripts/release_lock.sh installer/qa-config/.lock
