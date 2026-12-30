@@ -62,8 +62,9 @@ jobs:
       - name: Download PR artifacts
         uses: actions/download-artifact@v5
         with:
-          pattern: build-modules-*
-          path: /tmp/artifacts/
+          # By name, because a pattern that matches only one artifact does not create a folder for it
+          name: build-modules-a339x
+          path: /tmp/artifacts/build-modules-a339x
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ github.event.workflow_run.id }}
         continue-on-error: true
