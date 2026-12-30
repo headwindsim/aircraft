@@ -165,14 +165,14 @@ export const AtsuAocPage = () => {
     ...(acarsProvider === 'SAI' ? [{ name: t('Settings.AtsuAoc.AcarsProviderSai'), setting: 'SAI' }] : []),
   ];
 
-  let trafficSourceButtons: ButtonType[] = [
+  const trafficSourceButtons: ButtonType[] = [
     { name: 'None', setting: 'NONE' },
     { name: 'MSFS', setting: 'SIM' },
     { name: 'VATSIM', setting: 'VATSIM' },
     { name: 'IVAO', setting: 'IVAO' },
   ];
 
-  let trafficDisplayButtons: ButtonType[] = [
+  const trafficDisplayButtons: ButtonType[] = [
     { name: 'No', setting: 'NO' },
     { name: 'Yes', setting: 'YES' },
   ];

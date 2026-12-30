@@ -114,7 +114,7 @@ const GroundServiceButton: React.FC<GroundServiceButtonProps> = ({ children, nam
 
 export const SU95Services: React.FC = () => {
   const dispatch = useAppDispatch();
-  
+
   const eventBus = useEventBus();
   const pub = eventBus.getPublisher<GPUControlEvents>();
 

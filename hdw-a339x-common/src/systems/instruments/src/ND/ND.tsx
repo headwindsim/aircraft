@@ -35,7 +35,7 @@ import { Flag, FlagProps } from './shared/Flag';
 import { CanvasMap } from './shared/map/CanvasMap';
 import { NDPage } from './pages/NDPage';
 import { PlanModePage } from './pages/plan';
-import { EngModePage } from './pages/eng'
+import { EngModePage } from './pages/eng';
 import { RadioNavInfo } from './shared/RadioNavInfo';
 import { RoseNavPage } from './pages/rose/RoseNavPage';
 import { RoseLSPage } from './pages/rose/RoseLSPage';
@@ -383,7 +383,13 @@ export class NDComponent<T extends number> extends DisplayComponent<NDProps<T>> 
   render(): VNode | null {
     return (
       <>
-        <div style={{ display: this.showOans.map((it) => (it && this.currentPageMode.get() !== EfisNdMode.ENG ? 'block' : 'none')) }}>
+        <div
+          style={{
+            display: this.showOans.map((it) =>
+              it && this.currentPageMode.get() !== EfisNdMode.ENG ? 'block' : 'none',
+            ),
+          }}
+        >
           <div style={{ display: this.currentPageMode.map((it) => (it === EfisNdMode.PLAN ? 'none' : 'block')) }}>
             <svg class="nd-svg" viewBox="0 0 768 768" style="transform: rotateX(0deg);">
               <WindIndicator bus={this.props.bus} />
@@ -404,7 +410,13 @@ export class NDComponent<T extends number> extends DisplayComponent<NDProps<T>> 
             <RwyAheadAdvisory bus={this.props.bus} />
           </svg>
         </div>
-        <div style={{ display: this.showOans.map((it) => (it || this.currentPageMode.get() === EfisNdMode.ENG ? 'none' : 'block')) }}>
+        <div
+          style={{
+            display: this.showOans.map((it) =>
+              it || this.currentPageMode.get() === EfisNdMode.ENG ? 'none' : 'block',
+            ),
+          }}
+        >
           {/* ND Vector graphics - bottom layer */}
           <svg class="nd-svg" viewBox="0 0 768 768" style="transform: rotateX(0deg);">
             <RoseLSPage

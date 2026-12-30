@@ -110,7 +110,7 @@ export class CanvasMap extends DisplayComponent<CanvasMapProps> {
 
   private readonly traffic: NdTraffic[] = [];
 
-  private selectedTrafficId: string = "";
+  private selectedTrafficId: string = '';
 
   private selectedTrafficIndex: number = -1;
 
@@ -148,17 +148,17 @@ export class CanvasMap extends DisplayComponent<CanvasMapProps> {
     sub.on('set_map_pixel_radius').handle((v) => this.mapPixelRadius.set(v));
     sub.on('set_map_range_radius').handle((v) => this.mapRangeRadius.set(v));
     sub.on('traffic_selector_state').handle((v) => {
-      if(!v) {
+      if (!v) {
         const activeTrafficId = String(SimVar.GetSimVarValue('L:A339X_TRAFFIC_ACTIVE_ID', 'number'));
-        if(activeTrafficId === this.selectedTrafficId) {
+        if (activeTrafficId === this.selectedTrafficId) {
           SimVar.SetSimVarValue('L:A339X_TRAFFIC_ACTIVE_ID', 'number', '-1');
           return;
         }
         this.selectedTrafficIndex = -1;
-        this.selectedTrafficId = "";
-        this.trafficLayer.selectedTrafficId = "";
+        this.selectedTrafficId = '';
+        this.trafficLayer.selectedTrafficId = '';
       }
-      if(v && this.trafficLayer.selectedTrafficId === this.selectedTrafficId){
+      if (v && this.trafficLayer.selectedTrafficId === this.selectedTrafficId) {
         SimVar.SetSimVarValue('L:A339X_TRAFFIC_ACTIVE_ID', 'number', parseInt(this.trafficLayer.selectedTrafficId));
       }
     });
@@ -256,16 +256,16 @@ export class CanvasMap extends DisplayComponent<CanvasMapProps> {
     });
 
     sub.on('traffic').handle((data: NdTraffic[]) => {
-      this.trafficLayer.displayHideCallsign = SimVar.GetSimVarValue('L:A339X_TRAFFIC_SELECTOR_DISPLAY_HIDE_CALLSIGN', 'number') === 1;
+      this.trafficLayer.displayHideCallsign =
+        SimVar.GetSimVarValue('L:A339X_TRAFFIC_SELECTOR_DISPLAY_HIDE_CALLSIGN', 'number') === 1;
       this.handleNewTraffic(data);
     });
 
-    sub.on("traffic_selector_value").handle((v: number) => {
-      if(!this.traffic.length)
-        return;
+    sub.on('traffic_selector_value').handle((v: number) => {
+      if (!this.traffic.length) return;
       let index = this.selectedTrafficIndex + v;
-      if(index < 0){
-        index = this.traffic.length -1;
+      if (index < 0) {
+        index = this.traffic.length - 1;
       } else if (index >= this.traffic.length) {
         index = 0;
       }
@@ -435,25 +435,27 @@ export class CanvasMap extends DisplayComponent<CanvasMapProps> {
       });
     }
     const activeTrafficId = String(SimVar.GetSimVarValue('L:A339X_TRAFFIC_ACTIVE_ID', 'number'));
-    if(activeTrafficId !== "-1" && activeTrafficId.length && !this.traffic.find(e => String(e.ID) === activeTrafficId)) {
+    if (
+      activeTrafficId !== '-1' &&
+      activeTrafficId.length &&
+      !this.traffic.find((e) => String(e.ID) === activeTrafficId)
+    ) {
       SimVar.SetSimVarValue('L:A339X_TRAFFIC_ACTIVE_ID', 'number', '-1');
     }
-    if(this.selectedTrafficId.length) {
+    if (this.selectedTrafficId.length) {
       this.selectedTrafficIndex = -1;
       this.traffic.forEach((elem, index) => {
-        if(elem.ID === this.selectedTrafficId)
-          this.selectedTrafficIndex = index;
+        if (elem.ID === this.selectedTrafficId) this.selectedTrafficIndex = index;
       });
-      if(this.selectedTrafficIndex === -1){
-        this.selectedTrafficId = "";
-        this.trafficLayer.selectedTrafficId = "";
+      if (this.selectedTrafficIndex === -1) {
+        this.selectedTrafficId = '';
+        this.trafficLayer.selectedTrafficId = '';
       }
     }
     this.trafficLayer.data = this.traffic; // Populate with new traffic
   }
 
   private handleFrame(_deltaTime: number) {
-
     const canvas = this.canvasRef.instance;
     const context = canvas.getContext('2d');
 

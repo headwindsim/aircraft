@@ -33,8 +33,7 @@ import {
   UpDownAdvisoryStatus,
 } from '../lib/TcasConstants';
 import { TcasSoundManager } from './TcasSoundManager';
-import { getData as fetchPilotInfo } from "../lib/TrafficDataProvider";
-
+import { getData as fetchPilotInfo } from '../lib/TrafficDataProvider';
 
 export class NDTcasTraffic {
   ID: string;
@@ -66,7 +65,6 @@ export class NDTcasTraffic {
     this.trafficData = traffic.trafficData;
   }
 }
-
 
 export class NDTcasDebugTraffic extends NDTcasTraffic {
   seen: number;
@@ -168,7 +166,7 @@ export class TcasTraffic {
     this.vTau = Infinity;
     this.secondsSinceLastTa = 0;
   }
-  setTrafficData(e: TrafficData){
+  setTrafficData(e: TrafficData) {
     this.trafficData = e;
   }
 }
@@ -304,9 +302,15 @@ export class TcasComputer {
     this.tcasBusResolutionAdvisoryWord = Arinc429Register.empty();
     this.tcasBusTcasModeWord = Arinc429Register.empty();
     this.tcasBusTcasFaultSummaryWord = Arinc429Register.empty();
-    this.selectedTrafficDataSource = ({"NONE": 0, "SIM": 1, "VATSIM": 2, "IVAO": 3})[NXDataStore.getLegacy("CONFIG_TRAFFIC_SOURCE", "NONE")];
+    this.selectedTrafficDataSource = { NONE: 0, SIM: 1, VATSIM: 2, IVAO: 3 }[
+      NXDataStore.getLegacy('CONFIG_TRAFFIC_SOURCE', 'NONE')
+    ];
     SimVar.SetSimVarValue('L:A339X_TRAFFIC_SELECTOR_SOURCE', 'number', this.selectedTrafficDataSource);
-    SimVar.SetSimVarValue('L:A339X_TRAFFIC_SELECTOR_DISPLAY_HIDE_CALLSIGN', 'number', NXDataStore.getLegacy("CONFIG_TRAFFIC_DISPLAY_HIDE_CALLSIGN", "YES") === "YES" ? 1 : 0);
+    SimVar.SetSimVarValue(
+      'L:A339X_TRAFFIC_SELECTOR_DISPLAY_HIDE_CALLSIGN',
+      'number',
+      NXDataStore.getLegacy('CONFIG_TRAFFIC_DISPLAY_HIDE_CALLSIGN', 'YES') === 'YES' ? 1 : 0,
+    );
     this.airTraffic = [];
     this.raTraffic = [];
     this.sensitivity = new LocalSimVar('L:A32NX_TCAS_SENSITIVITY', 'number');
@@ -345,7 +349,6 @@ export class TcasComputer {
         list.map(
           (traffic) =>
             new Promise((resolve) => {
-              const existing = traffic.trafficData;
               fetchPilotInfo(traffic.ID, port, this.selectedTrafficDataSource)
                 .then((resp) => {
                   const data = resp.data;
@@ -371,7 +374,7 @@ export class TcasComputer {
 
                   resolve(null);
                 })
-                .catch((err) => {
+                .catch(() => {
                   resolve(null);
                 });
             }),
@@ -424,12 +427,11 @@ export class TcasComputer {
         ? TcasMode.STBY
         : this.tcasSwitchPos,
     ); // 34-43-00:A32
-   const currentSource = this.selectedTrafficDataSource;
-   this.selectedTrafficDataSource = SimVar.GetSimVarValue("L:A339X_TRAFFIC_SELECTOR_SOURCE", 'number');
-   if(this.selectedTrafficDataSource === 0 && currentSource > 0) {
-    for(const entry of this.airTraffic)
-      entry.setTrafficData(null);
-   }
+    const currentSource = this.selectedTrafficDataSource;
+    this.selectedTrafficDataSource = SimVar.GetSimVarValue('L:A339X_TRAFFIC_SELECTOR_SOURCE', 'number');
+    if (this.selectedTrafficDataSource === 0 && currentSource > 0) {
+      for (const entry of this.airTraffic) entry.setTrafficData(null);
+    }
   }
 
   /**

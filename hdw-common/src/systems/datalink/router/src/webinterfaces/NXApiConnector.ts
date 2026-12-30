@@ -133,8 +133,8 @@ export class NXApiConnector {
             message.Reports.push({ airport: icao, report: 'NO METAR AVAILABLE' });
             return AtsuStatusCodes.Ok;
           });
-      case 'SAI':
-        let identifier = NXDataStore.getLegacy('CONFIG_SAI_LOGON_KEY', '');
+      case 'SAI': {
+        const identifier = NXDataStore.getLegacy('CONFIG_SAI_LOGON_KEY', '');
         if (!identifier || identifier === '') {
           return AtsuStatusCodes.NoAcarsConnection;
         }
@@ -156,6 +156,7 @@ export class NXApiConnector {
             message.Reports.push({ airport: icao, report: 'NO METAR AVAILABLE' });
             return AtsuStatusCodes.Ok;
           });
+      }
       default:
         return await Metar.get(icao, ConfigWeatherMap[storedMetarSrc])
           .then((data) => {
@@ -178,8 +179,8 @@ export class NXApiConnector {
     const storedTafSrc = NXDataStore.getLegacy('CONFIG_TAF_SRC', isMsfs2024() ? 'MSFS' : 'NOAA');
 
     switch (storedTafSrc) {
-      case 'SAI':
-        let identifier = NXDataStore.getLegacy('CONFIG_SAI_LOGON_KEY', '');
+      case 'SAI': {
+        const identifier = NXDataStore.getLegacy('CONFIG_SAI_LOGON_KEY', '');
         if (!identifier || identifier === '') {
           return AtsuStatusCodes.NoAcarsConnection;
         }
@@ -201,6 +202,7 @@ export class NXApiConnector {
             message.Reports.push({ airport: icao, report: 'NO TAF AVAILABLE' });
             return AtsuStatusCodes.Ok;
           });
+      }
       default:
         return Taf.get(icao, ConfigWeatherMap[storedTafSrc])
           .then((data) => {
@@ -236,8 +238,8 @@ export class NXApiConnector {
             message.Reports.push({ airport: icao, report: 'D-ATIS NOT AVAILABLE' });
             return AtsuStatusCodes.Ok;
           });
-      case 'SAI':
-        let identifier = NXDataStore.getLegacy('CONFIG_SAI_LOGON_KEY', '');
+      case 'SAI': {
+        const identifier = NXDataStore.getLegacy('CONFIG_SAI_LOGON_KEY', '');
         if (!identifier || identifier === '') {
           return AtsuStatusCodes.NoAcarsConnection;
         }
@@ -259,6 +261,7 @@ export class NXApiConnector {
             message.Reports.push({ airport: icao, report: 'D-ATIS NOT AVAILABLE' });
             return AtsuStatusCodes.Ok;
           });
+      }
       default:
         await Atis.get(icao, ConfigWeatherMap[storedAtisSrc])
           .then((data) => {

@@ -15,7 +15,7 @@ import {
   usePersistentProperty,
   useSimVar,
   ChecklistProvider,
-  usePersistentSetting
+  usePersistentSetting,
 } from '@flybywiresim/fbw-sdk-react';
 
 import { Provider } from 'react-redux';
