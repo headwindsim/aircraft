@@ -30,8 +30,8 @@ function calculateActiveDate(dbIdent) {
 }
 
 function calculateSecondDate(dbIdent) {
-  const [effYear, effMonth, effDay] = dbIdent.effectiveFrom.split('-');
-  const [expYear, expMonth, expDay] = dbIdent.effectiveTo.split('-');
+  const [, effMonth, effDay] = dbIdent.effectiveFrom.split('-');
+  const [, expMonth, expDay] = dbIdent.effectiveTo.split('-');
 
   return `${effDay}${DB_MONTHS[effMonth]}-${expDay}${DB_MONTHS[expMonth]}`;
 }

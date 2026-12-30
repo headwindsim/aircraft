@@ -507,7 +507,7 @@ export class N1 extends DisplayComponent<N1Props> {
               class="GaugeText Gauge"
               multiplierInner={0.9}
             />
-  
+
             <GaugeMarkerComponent
               value={Subject.create(10)}
               x={0}

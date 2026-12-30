@@ -361,19 +361,20 @@ export class A320_Neo_CDU_MainDisplay
         if (messageType === 'event') {
           // backwards compatible with the old MCDU server...
           // accepts either event:button_name (old), or event:side:button_name (current)
-          const mcduIndex = (args.length > 1) ?
-                        (() => {
-                            switch (args[0]) {
-                                case 'right':
-                                    return 2;
-                                case 'center':
-                                    return 3;
-                                case 'left':
-                                default:
-                                    return 1;
-                            }
-                        })()
-                        : 1;
+          const mcduIndex =
+            args.length > 1
+              ? (() => {
+                  switch (args[0]) {
+                    case 'right':
+                      return 2;
+                    case 'center':
+                      return 3;
+                    case 'left':
+                    default:
+                      return 1;
+                  }
+                })()
+              : 1;
           const button = args.length > 1 ? args[1] : args[0];
           SimVar.SetSimVarValue(`H:A320_Neo_CDU_${mcduIndex}_BTN_${button}`, 'number', 0);
           SimVar.SetSimVarValue(`L:A32NX_MCDU_PUSH_ANIM_${mcduIndex}_${button}`, 'Number', 1);
@@ -559,16 +560,15 @@ export class A320_Neo_CDU_MainDisplay
     const rightAnnuncPower = SimVar.GetSimVarValue('L:A32NX_ELEC_AC_2_BUS_IS_POWERED', 'bool');
     this.updateAnnunciatorsForSide('right', lightTest, rightAnnuncPower, forceWrite);
 
-    
     // lights and MCDU are both AC2
-    const centerAnnuncPower = SimVar.GetSimVarValue("L:A32NX_ELEC_AC_2_BUS_IS_POWERED", "bool");
+    const centerAnnuncPower = SimVar.GetSimVarValue('L:A32NX_ELEC_AC_2_BUS_IS_POWERED', 'bool');
     this.updateAnnunciatorsForSide('center', lightTest, centerAnnuncPower, forceWrite);
   }
 
   private updateBrightness() {
     const left = SimVar.GetSimVarValue('L:A32NX_MCDU_L_BRIGHTNESS', 'number');
     const right = SimVar.GetSimVarValue('L:A32NX_MCDU_R_BRIGHTNESS', 'number');
-    const center = SimVar.GetSimVarValue('L:A32NX_MCDU_C_BRIGHTNESS', "number");
+    const center = SimVar.GetSimVarValue('L:A32NX_MCDU_C_BRIGHTNESS', 'number');
 
     let updateNeeded = false;
 
@@ -607,7 +607,12 @@ export class A320_Neo_CDU_MainDisplay
    * @param lightTest Whether ANN LT TEST is active.
    * @param powerOn Whether annunciator LED power is available.
    */
-  private updateAnnunciatorsForSide(side: 'left' | 'right' | 'center', lightTest: boolean, powerOn: boolean, forceWrite = false) {
+  private updateAnnunciatorsForSide(
+    side: 'left' | 'right' | 'center',
+    lightTest: boolean,
+    powerOn: boolean,
+    forceWrite = false,
+  ) {
     let updateNeeded = false;
 
     const simVarSide = side.toUpperCase().charAt(0);
@@ -1434,21 +1439,21 @@ export class A320_Neo_CDU_MainDisplay
 
     const isLeftMcduEvent = _event.indexOf('1_BTN_') !== -1;
     const isRightMcduEvent = _event.indexOf('2_BTN_') !== -1;
-    const isCenterMcduEvent = _event.indexOf("3_BTN_") !== -1;
+    const isCenterMcduEvent = _event.indexOf('3_BTN_') !== -1;
 
-    if (isLeftMcduEvent || isRightMcduEvent || isCenterMcduEvent || _event.indexOf("BTN_") !== -1) {
-      const input = _event.replace("1_BTN_", "").replace("2_BTN_", "").replace("3_BTN_", "").replace("BTN_", "");
+    if (isLeftMcduEvent || isRightMcduEvent || isCenterMcduEvent || _event.indexOf('BTN_') !== -1) {
+      const input = _event.replace('1_BTN_', '').replace('2_BTN_', '').replace('3_BTN_', '').replace('BTN_', '');
       const side = isLeftMcduEvent ? 'L' : isRightMcduEvent ? 'R' : 'C';
       if (this._keypad.onKeyPress(input, side)) {
         return;
       }
 
-      if (input.length === 2 && input[0] === "L") {
+      if (input.length === 2 && input[0] === 'L') {
         const v = parseInt(input[1]) - 1;
         if (isFinite(v)) {
           this.onLeftFunction(v);
         }
-      } else if (input.length === 2 && input[0] === "R") {
+      } else if (input.length === 2 && input[0] === 'R') {
         const v = parseInt(input[1]) - 1;
         if (isFinite(v)) {
           this.onRightFunction(v);
@@ -1484,13 +1489,13 @@ export class A320_Neo_CDU_MainDisplay
     let oldBrightness;
 
     switch (side) {
-      case "R":
+      case 'R':
         oldBrightness = this.rightBrightness;
         break;
-      case "C":
+      case 'C':
         oldBrightness = this.centerBrightness;
         break;
-      case "L":
+      case 'L':
       default:
         oldBrightness = this.leftBrightness;
         break;
@@ -1636,8 +1641,8 @@ export class A320_Neo_CDU_MainDisplay
       return;
     }
     let left = this.emptyLines;
-    let right = this.emptyLines
-    let center = this.emptyLines;;
+    let right = this.emptyLines;
+    let center = this.emptyLines;
 
     const mcdu1Powered = SimVar.GetSimVarValue('L:A32NX_ELEC_AC_ESS_SHED_BUS_IS_POWERED', 'bool');
     const mcdu2Powered = SimVar.GetSimVarValue('L:A32NX_ELEC_AC_2_BUS_IS_POWERED', 'bool');

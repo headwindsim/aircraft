@@ -13,3 +13,5 @@ build-**/out/*
 build-**/src/*
 
 **/src/systems/fmgc/src/utils/LzUtf8.js
+
+hdw-a339x-acj/src/base/headwindsim-aircraft-a330-900/html_ui/*
