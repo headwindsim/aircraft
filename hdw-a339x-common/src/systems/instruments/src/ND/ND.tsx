@@ -99,31 +99,34 @@ export class NDComponent<T extends number> extends DisplayComponent<NDProps<T>> 
     const powered = ConsumerSubject.create(sub.on(this.props.side === 'L' ? 'elec' : 'elecFo'), false);
     const fmsFailed = ConsumerSubject.create(sub.on('fmsFailed'), false);
     const range = ConsumerSubject.create(sub.on('ndRangeSetting'), -1);
-    sub.on('realTime').atFrequency(5).handle(() => {
-      const mode = this.currentPageMode.get();
-      const arc = mode === EfisNdMode.ARC;
-      const rose = mode === EfisNdMode.ROSE_NAV || mode === EfisNdMode.ROSE_VOR || mode === EfisNdMode.ROSE_ILS;
-      const available =
-        powered.get() &&
-        (arc || rose) &&
-        !this.showOans.get() &&
-        !this.mapRecomputing.get() &&
-        !this.mapFlagShown.get() &&
-        !((arc || mode === EfisNdMode.ROSE_NAV) && fmsFailed.get()) &&
-        (!this.isUsingTrackUpMode.get() || this.trackWord.get().isNormalOperation());
-      const lines = radar.update(
-        available
-          ? {
-              arc,
-              range: this.props.rangeValues[range.get()],
-              rotation: this.planeRotation.get(),
-              lat: this.pposLatWord.get().value,
-              lon: this.pposLonWord.get().value,
-            }
-          : undefined,
-      );
-      this.radarLegend.forEach((line, i) => line.set(lines[i] ?? ''));
-    });
+    sub
+      .on('realTime')
+      .atFrequency(5)
+      .handle(() => {
+        const mode = this.currentPageMode.get();
+        const arc = mode === EfisNdMode.ARC;
+        const rose = mode === EfisNdMode.ROSE_NAV || mode === EfisNdMode.ROSE_VOR || mode === EfisNdMode.ROSE_ILS;
+        const available =
+          powered.get() &&
+          (arc || rose) &&
+          !this.showOans.get() &&
+          !this.mapRecomputing.get() &&
+          !this.mapFlagShown.get() &&
+          !((arc || mode === EfisNdMode.ROSE_NAV) && fmsFailed.get()) &&
+          (!this.isUsingTrackUpMode.get() || this.trackWord.get().isNormalOperation());
+        const lines = radar.update(
+          available
+            ? {
+                arc,
+                range: this.props.rangeValues[range.get()],
+                rotation: this.planeRotation.get(),
+                lat: this.pposLatWord.get().value,
+                lon: this.pposLonWord.get().value,
+              }
+            : undefined,
+        );
+        this.radarLegend.forEach((line, i) => line.set(lines[i] ?? ''));
+      });
   }
 
   private readonly pposLatWord = Arinc429RegisterSubject.createEmpty();
@@ -560,9 +563,15 @@ export class NDComponent<T extends number> extends DisplayComponent<NDProps<T>> 
 
             <TerrainMapThresholds bus={this.props.bus} paddingText={this.props.terrainThresholdPaddingText} />
             <g text-anchor="end" font-size={21} class="Cyan">
-              <text x={754} y={612}>{this.radarLegend[0]}</text>
-              <text x={754} y={638}>{this.radarLegend[1]}</text>
-              <text x={754} y={663}>{this.radarLegend[2]}</text>
+              <text x={754} y={612}>
+                {this.radarLegend[0]}
+              </text>
+              <text x={754} y={638}>
+                {this.radarLegend[1]}
+              </text>
+              <text x={754} y={663}>
+                {this.radarLegend[2]}
+              </text>
             </g>
 
             <RadioNavInfo bus={this.props.bus} index={1} mode={this.currentPageMode} />
