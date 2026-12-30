@@ -467,13 +467,25 @@ async fn systems(mut gauge: msfs::Gauge) -> Result<(), Box<dyn Error>> {
         builder.map(
             ExecuteOn::PreTick,
             Variable::named("GSX_PAYLOAD_SYNC_ENABLED"),
-            |enabled| if enabled > 0. { BOARDING.with(|v| payload_state(v.get_value())) } else { 0. },
+            |enabled| {
+                if enabled > 0. {
+                    BOARDING.with(|v| payload_state(v.get_value()))
+                } else {
+                    0.
+                }
+            },
             Variable::aspect("FSDT_GSX_BOARDING_STATE"),
         );
         builder.map(
             ExecuteOn::PreTick,
             Variable::named("GSX_PAYLOAD_SYNC_ENABLED"),
-            |enabled| if enabled > 0. { DEBOARDING.with(|v| payload_state(v.get_value())) } else { 0. },
+            |enabled| {
+                if enabled > 0. {
+                    DEBOARDING.with(|v| payload_state(v.get_value()))
+                } else {
+                    0.
+                }
+            },
             Variable::aspect("FSDT_GSX_DEBOARDING_STATE"),
         );
 
