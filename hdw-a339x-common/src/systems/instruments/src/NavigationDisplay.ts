@@ -36,7 +36,7 @@ export enum EfisNdMode {
   ROSE_NAV,
   ARC,
   PLAN,
-  ENG
+  ENG,
 }
 
 export enum EfisOption {
@@ -120,7 +120,7 @@ export type VdSymbol = Omit<InternalFmsSymbol, 'radials' | 'radii'>;
  *
  * **NOTE:** this does not necessarily represent the current function of a transmitted flight plan. Those groups are sometimes used for other purposes than their name
  * refers to, for example the DASHED flight plan being used to transmit the non-offset path of an active flight plan with an offset applied.
- * 
+ *
  * The value of each group is used to determine the drawing order. Low values are drawn first, high values last.
  */
 export enum EfisVectorsGroup {

@@ -5279,7 +5279,7 @@ export abstract class FMCMainDisplay implements FmsDataInterface, FmsDisplayInte
         computations.alternateFuel = 0;
         computations.alternateTime = 0;
       } else {
-      const trueCourseToAlternate = bearingTo(
+        const trueCourseToAlternate = bearingTo(
           plan.destinationAirport.location,
           plan.alternateDestinationAirport.location,
         );
@@ -5619,7 +5619,7 @@ export abstract class FMCMainDisplay implements FmsDataInterface, FmsDisplayInte
     this.bus.pub('troubleshooting_log_error', String(msg), true, false);
   }
 
-public async uplinkWinds(forPlan: FlightPlanIndex, sentCallback = () => {}): Promise<void> {
+  public async uplinkWinds(forPlan: FlightPlanIndex, sentCallback = () => {}): Promise<void> {
     const plan = this.getFlightPlan(forPlan);
     if (!plan) {
       throw new Error(`Flight plan ${forPlan} does not exist.`);

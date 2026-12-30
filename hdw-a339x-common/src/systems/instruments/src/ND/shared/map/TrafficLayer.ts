@@ -22,7 +22,7 @@ export class TrafficLayer implements MapLayer<NdTraffic> {
   public data: NdTraffic[] = [];
   public trafficIsSelected: boolean = false;
   public displayHideCallsign: boolean = false;
-  public selectedTrafficId: string = "";
+  public selectedTrafficId: string = '';
 
   constructor(private readonly canvasMap: CanvasMap) {}
 
@@ -114,12 +114,12 @@ export class TrafficLayer implements MapLayer<NdTraffic> {
     // paint vertical speed arrow (-/+ 500 fpm)
     this.paintVertArrow(intruder.vertSpeed, context, x, y, isColorLayer ? color : '#040405', isColorLayer ? 1.6 : 3.5);
 
-    if(isSelected && this.selectedTrafficId === intruder.ID){
-        context.strokeStyle = "#22c0b6";
-        context.lineWidth =  isColorLayer ? 1.6 : 3.5;
-        context.beginPath();
-        context.arc(x, y, DiamondWidth, 0, 2 * Math.PI);
-        context.stroke();
+    if (isSelected && this.selectedTrafficId === intruder.ID) {
+      context.strokeStyle = '#22c0b6';
+      context.lineWidth = isColorLayer ? 1.6 : 3.5;
+      context.beginPath();
+      context.arc(x, y, DiamondWidth, 0, 2 * Math.PI);
+      context.stroke();
     }
 
     // paint relative altitude
@@ -132,10 +132,10 @@ export class TrafficLayer implements MapLayer<NdTraffic> {
       `${intruder.relativeAlt > 0 ? '+' : '-'}${Math.abs(intruder.relativeAlt) < 10 ? '0' : ''}${Math.abs(intruder.relativeAlt)}`,
       color,
     );
-    if(intruder.trafficData) {
+    if (intruder.trafficData) {
       let textWidth = context.measureText(intruder.trafficData.callsign);
 
-      if(!this.displayHideCallsign || isSelected) {
+      if (!this.displayHideCallsign || isSelected) {
         PaintUtils.paintText(
           isColorLayer,
           context,
@@ -146,12 +146,12 @@ export class TrafficLayer implements MapLayer<NdTraffic> {
         );
       }
 
-      if(isSelected){
+      if (isSelected) {
         PaintUtils.paintText(
           isColorLayer,
           context,
           x - (24 + textWidth.width),
-          y + 21 ,
+          y + 21,
           `${intruder.trafficData.groundspeed}`,
           color,
         );
@@ -159,14 +159,7 @@ export class TrafficLayer implements MapLayer<NdTraffic> {
         const cat = intruder.trafficData.wtc;
 
         textWidth = context.measureText(cat);
-        PaintUtils.paintText(
-          isColorLayer,
-          context,
-          x - (24 + textWidth.width),
-          y + 21,
-          cat,
-          color,
-        );
+        PaintUtils.paintText(isColorLayer, context, x - (24 + textWidth.width), y + 21, cat, color);
       }
     }
   }
