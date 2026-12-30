@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0
+/* eslint-env es6 */
 // Standalone offline checks with Node 24. Load the production TS without the simulator SDK.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -55,8 +56,13 @@ const context = {
 const load = (code) => runInNewContext(stripTypeScriptTypes(code), context);
 const cue = load(selector.replace(/^import .*$/gm, '').replace('export class', 'class') + '\nnew ExtendSpeedBrake()');
 const waypoint = {
-  distanceFromAircraft: 10, distanceFromStart: 110, secondsFromPresent: 110, profilePhase: 2,
-  altitudeConstraint: { altitudeDescriptor: 'AtAlt1' }, isAltitudeConstraintMet: false, altError: 9390,
+  distanceFromAircraft: 10,
+  distanceFromStart: 110,
+  secondsFromPresent: 110,
+  profilePhase: 2,
+  altitudeConstraint: { altitudeDescriptor: 'AtAlt1' },
+  isAltitudeConstraintMet: false,
+  altError: 9390,
 };
 const mcduProfile = {
   isReadyToDisplay: true,
@@ -64,16 +70,25 @@ const mcduProfile = {
   findVerticalCheckpoint: (reason) => reason === 'limit' && crossing,
 };
 const ndProfile = {
-  isReadyToDisplay: true, distanceToPresentPosition: 100,
-  findVerticalCheckpoint: (reason) => reason === 'managed' && intercept ? { distanceFromStart: intercept } : undefined,
+  isReadyToDisplay: true,
+  distanceToPresentPosition: 100,
+  findVerticalCheckpoint: (reason) =>
+    reason === 'managed' && intercept ? { distanceFromStart: intercept } : undefined,
 };
 const air = { currentAirspeed: 280 };
 cue.init(null, {
-  activeLegIndex: 2, atmosphericConditions: air, verticalProfileComputationParametersObserver: { get: () => params },
+  activeLegIndex: 2,
+  atmosphericConditions: air,
+  verticalProfileComputationParametersObserver: { get: () => params },
   vnavDriver: { mcduProfile, ndProfile, getLinearDeviation: () => deviation },
 });
 const methods = manager.slice(manager.indexOf('  update(deltaTime:'), manager.indexOf('  send(messageClass:'));
-const bus = load('class Bus { ' + methods + manager.slice(manager.indexOf('  recallId('), manager.indexOf('\n}', manager.indexOf('  recallId('))) + '\n}\nnew Bus()');
+const bus = load(
+  'class Bus { ' +
+    methods +
+    manager.slice(manager.indexOf('  recallId('), manager.indexOf('\n}', manager.indexOf('  recallId('))) +
+    '\n}\nnew Bus()',
+);
 bus.messageSelectors = [cue];
 bus.listener = { triggerToAllSubscribers: (event, payload) => events.push([event, payload.text ?? payload]) };
 let checks = 0;
@@ -185,8 +200,12 @@ const advisory = 'EXTEND SPD BRK';
 const limitText = 'SPD LIM EXCEEDED';
 const entry = (text, isAmber = false) => ({ text, isAmber, isResolved: () => false, onClear() {} });
 const scratchpad = {
-  setMessage(message) { this.visible = message.text; },
-  removeMessage(text) { if (text === this.visible) this.visible = undefined; },
+  setMessage(message) {
+    this.visible = message.text;
+  },
+  removeMessage(text) {
+    if (text === this.visible) this.visible = undefined;
+  },
 };
 for (const amberFirst of [true, false]) {
   const queue = new Queue({ fmgcScratchpad: scratchpad });

@@ -35,7 +35,12 @@ function needsDrag(guidance: GuidanceController): boolean {
   const driver = guidance.vnavDriver;
   const { mcduProfile, ndProfile } = driver;
   const deviation = driver.getLinearDeviation();
-  if (!mcduProfile?.isReadyToDisplay || !ndProfile?.isReadyToDisplay || deviation === null || !Number.isFinite(deviation)) {
+  if (
+    !mcduProfile?.isReadyToDisplay ||
+    !ndProfile?.isReadyToDisplay ||
+    deviation === null ||
+    !Number.isFinite(deviation)
+  ) {
     return false;
   }
 
@@ -43,7 +48,9 @@ function needsDrag(guidance: GuidanceController): boolean {
   const ias = guidance.atmosphericConditions.currentAirspeed;
   const intercept = ndProfile.findVerticalCheckpoint(VerticalCheckpointReason.InterceptDescentProfileManaged);
   const interceptAhead =
-    intercept && Number.isFinite(intercept.distanceFromStart) && intercept.distanceFromStart > ndProfile.distanceToPresentPosition;
+    intercept &&
+    Number.isFinite(intercept.distanceFromStart) &&
+    intercept.distanceFromStart > ndProfile.distanceToPresentPosition;
   let checkedAltitude = false;
   let checkedSpeed = false;
 
