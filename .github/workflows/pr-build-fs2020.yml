@@ -25,12 +25,9 @@ jobs:
         run: |
           ./scripts/dev-env/run.sh ./scripts/copy_a339x.sh
           cp Cargo-A339X.toml Cargo.toml
-      # The lint and Rust test steps only report, because main itself does not pass them yet
       - name: npm run lint
-        continue-on-error: true
         run: ./scripts/dev-env/run.sh npm run lint
       - name: lint-rust.sh
-        continue-on-error: true
         run: |
           ./scripts/dev-env/run.sh scripts/lint-rust.sh
   test-rust:
@@ -49,6 +46,7 @@ jobs:
         run: |
           ./scripts/dev-env/run.sh ./scripts/copy_a339x.sh
           cp Cargo-A339X.toml Cargo.toml
+      # Only reports for now, because some Rust tests already fail without any change
       - name: test-rust.sh
         continue-on-error: true
         run: |
