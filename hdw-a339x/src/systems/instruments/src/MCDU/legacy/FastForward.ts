@@ -176,7 +176,7 @@ export class FastForward {
     const publisher = bus.getPublisher<FastForwardEvents>();
     subscriber.on('a339x_fast_forward_preview_request').handle((requestId) => {
       const { planVersion, targets, message, fuelSampleSeconds } = this.getTargets();
-      const waypoints = targets.map(({ point, course, ...waypoint }) => waypoint);
+      const waypoints = targets.map(({ point: _point, course: _course, ...waypoint }) => waypoint);
       publisher.pub(
         'a339x_fast_forward_preview',
         { requestId, planVersion, waypoints, message, fuelSampleSeconds },
