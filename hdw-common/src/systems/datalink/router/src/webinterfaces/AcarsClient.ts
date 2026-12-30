@@ -35,7 +35,7 @@ export class AcarsClient {
         throw AcarsClient.generateNotAvailableException(logonConfig.missingMessage);
       }
 
-      if (logonConfig.validationUrl && !(await AcarsClient.isKeyValid(logonConfig.validationUrl(logon)))) {
+      if (logonConfig.validationUrl && (await AcarsClient.isKeyValid(logonConfig.validationUrl(logon))) === false) {
         // Same response as for an invalid Hoppie user ID, so that a wrong key is not mistaken for a connection problem
         return { response: 'error {invalid logon code}' };
       }
