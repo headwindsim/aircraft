@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0
 
 import fs from 'fs';
-import path, { join } from 'path';
+import { join } from 'path';
 import { ExecTask } from '@flybywiresim/igniter';
 import { Directories } from '../directories.mjs';
 
@@ -13,18 +13,10 @@ export function getInstrumentsIgniterTasks() {
     .filter((d) => d.isDirectory() && fs.existsSync(join(Directories.instruments, 'src', d.name, 'config.json')));
 
   return baseInstruments.map(({ name }) => {
-    const instrumentPath = join(Directories.instruments, 'src', name);
-    const config = JSON.parse(fs.readFileSync(join(instrumentPath, 'config.json')));
     return new ExecTask(name, `cd build-a339x && mach build -f ${name}`, [
-      // Every bundle contains shared code from both folders, so a change there has to rebuild all instruments.
-      'build-a339x/src/systems',
-      'build-common/src/systems',
+      // Every bundle contains shared code, so any change in the sources has to rebuild all instruments (see scripts/build.sh).
+      'build-a339x/src/systems.sha1',
       join('build-a339x/out/headwindsim-aircraft-a330-900/html_ui/Pages/VCockpit/Instruments/A339X', name),
-      ...(config.extraDeps || []).map((p) =>
-        path.isAbsolute(p)
-          ? path.relative('/', p)
-          : path.relative(Directories.root, path.resolve(join(instrumentPath, p))),
-      ),
     ]);
   });
 }
