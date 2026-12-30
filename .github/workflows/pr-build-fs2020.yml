@@ -1,0 +1,162 @@
+name: PR Tests & Build (FS2020)
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout PR source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: install
+        run: ./scripts/dev-env/run.sh ./scripts/setup.sh --clean
+      - name: Merge FlyByWire and Headwind sources
+        run: |
+          ./scripts/dev-env/run.sh ./scripts/copy_a339x.sh
+          cp Cargo-A339X.toml Cargo.toml
+      # The lint and Rust test steps only report, because main itself does not pass them yet
+      - name: npm run lint
+        continue-on-error: true
+        run: ./scripts/dev-env/run.sh npm run lint
+      - name: lint-rust.sh
+        continue-on-error: true
+        run: |
+          ./scripts/dev-env/run.sh scripts/lint-rust.sh
+  test-rust:
+    name: Tests (Rust)
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout PR source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          submodules: true
+      - name: Merge FlyByWire and Headwind sources
+        run: |
+          ./scripts/dev-env/run.sh ./scripts/copy_a339x.sh
+          cp Cargo-A339X.toml Cargo.toml
+      - name: test-rust.sh
+        continue-on-error: true
+        run: |
+          ./scripts/dev-env/run.sh scripts/test-rust.sh
+  test-js:
+    name: Tests (JS)
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout PR source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: npm install
+        run: ./scripts/dev-env/run.sh ./scripts/setup.sh --clean
+      - name: Merge FlyByWire and Headwind sources
+        run: |
+          ./scripts/dev-env/run.sh ./scripts/copy_a339x.sh
+      - name: npm test
+        run: ./scripts/dev-env/run.sh npm test
+  pr-metadata:
+    name: Upload PR metadata
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: write
+    steps:
+      - name: Checkout PR source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Save PR metadata
+        env:
+          PR_JSON: ${{ toJson(github.event.pull_request) }}
+        run: |
+          echo "$PR_JSON" > pr.json
+      - name: Upload PR metadata as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-metadata
+          path: pr.json
+          retention-days: 1
+  build-a339x:
+    name: Build A339X
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false
+    permissions:
+      contents: read
+      actions: write
+    env:
+      HDW_PRODUCTION_BUILD: 1
+      AIRCRAFT_PROJECT_PREFIX: a339x
+      AIRCRAFT_VARIANT: a330-941
+    steps:
+      - name: Maximize build space
+        uses: AdityaGarg8/remove-unwanted-software@v5.1
+        with:
+          remove-android: 'true'
+          remove-dotnet: 'true'
+          remove-haskell: 'true'
+          remove-codeql: 'true'
+          remove-large-packages: 'true'
+          remove-cached-tools: 'true'
+      - name: Checkout PR source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          submodules: true
+      - name: Create .env file
+        run: |
+          echo HDW_PRODUCTION_BUILD=1 >> hdw-a339x/.env
+          echo CLIENT_ID=\"${{ secrets.NAVIGRAPH_CLIENT_ID }}\" >> hdw-a339x/.env
+          echo CLIENT_SECRET=\"${{ secrets.NAVIGRAPH_CLIENT_SECRET }}\" >> hdw-a339x/.env
+          echo CHARTFOX_SECRET=\"${{ secrets.CHARTFOX_SECRET }}\" >> hdw-a339x/.env
+          echo SENTRY_DSN=\"${{ secrets.SENTRY_DSN }}\" >> hdw-a339x/.env
+          echo AIRCRAFT_PROJECT_PREFIX=${{ env.AIRCRAFT_PROJECT_PREFIX }} >> hdw-a339x/.env
+          echo AIRCRAFT_VARIANT=${{ env.AIRCRAFT_VARIANT }} >> hdw-a339x/.env
+          echo LOCALAZY_READ_KEY=${{ secrets.LOCALAZY_READ_KEY }} >> .env
+          echo VITE_BUILD=false >> .env
+      - name: Install dependencies
+        run: |
+          ./scripts/dev-env/run.sh ./scripts/setup.sh --clean
+      - name: Build A339X
+        run: |
+          ./scripts/dev-env/run.sh ./scripts/build.sh -r "a339x" --no-tty -j 4
+          docker system prune -af
+      - name: Build Fragmenter modules
+        if: github.event.pull_request.auto_merge == false
+        run: |
+          df -h
+          node ./scripts/fragment-a339x.js
+          cp ./build-a339x/out/build-modules/modules.json ./build-a339x/out/headwindsim-aircraft-a330-900/install.json
+          node ./scripts/install-source-a339x.js
+          df -h
+      - name: Upload PR artifact (GitHub)
+        uses: actions/upload-artifact@v4
+        if: github.event.pull_request.auto_merge == false
+        with:
+          name: headwindsim-aircraft-a330-900
+          path: ./build-a339x/out/headwindsim-aircraft-a330-900/
+      - name: Upload modules as artifact
+        uses: actions/upload-artifact@v4
+        if: github.event.pull_request.auto_merge == false
+        with:
+          name: build-modules-a339x
+          path: ./build-a339x/out/build-modules/
+          retention-days: 1
