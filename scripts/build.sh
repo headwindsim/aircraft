@@ -59,6 +59,10 @@ for name in "${selected[@]}"; do
   cp -f "Cargo-${name^^}.toml" Cargo.toml
   cp -f "CMakeLists-${name^^}.txt" CMakeLists.txt
 
+  # The JS bundles use code from all over these two folders. One list of checksums tells igniter whether anything has changed,
+  # so it does not have to read all files again for every bundle, which takes minutes on a mounted Windows drive.
+  find "build-${name}/src/systems" build-common/src/systems -type f -print0 | xargs -0 -n 50 -P 8 sha1sum | sort -k 2 > "build-${name}/src/systems.sha1"
+
   # Cargo only compares file dates and would reuse the shared crate of the previous aircraft
   mkdir -p target
   if [ "$(cat target/.aircraft 2>/dev/null)" != "$name" ]; then
