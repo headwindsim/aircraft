@@ -50,6 +50,7 @@ import { CDUProgressPage } from '../legacy_pages/A320_Neo_CDU_ProgressPage';
 import { A320_Neo_CDU_SelectWptPage } from '../legacy_pages/A320_Neo_CDU_SelectWptPage';
 import { McduMessage, NXFictionalMessages, NXSystemMessages, TypeIIMessage } from '../messages/NXSystemMessages';
 import { Navigation, SelectedNavaid } from '@fmgc/navigation/Navigation';
+import { AirframeLimits } from '@shared/AirframeLimits';
 import { FmgcFlightPhase } from '@shared/flightphase';
 import { CompanyRoute } from '@simbridge/index';
 import { Keypad } from './A320_Neo_CDU_Keypad';
@@ -1486,9 +1487,9 @@ export abstract class FMCMainDisplay implements FmsDataInterface, FmsDisplayInte
     let weight = prediction.landingWeight;
     const vnavPrediction = this.guidanceController.vnavDriver.getDestinationPrediction();
     // Actual weight is used during approach phase (FCOM bulletin 46/2), and we also assume during go-around
-    // Fallback gross weight set to 181.0T (MZFW), which is replaced by FMGW once input in FMS to avoid function returning undefined results.
+    // Fallback gross weight set to MZFW, which is replaced by FMGW once input in FMS to avoid function returning undefined results.
     if (this.flightPhaseManager.phase >= FmgcFlightPhase.Approach || !Number.isFinite(weight)) {
-      weight = this.getGrossWeight() ?? 181.0;
+      weight = this.getGrossWeight() ?? AirframeLimits.maxZfw;
     } else if (
       Number.isFinite(plan.performanceData.zeroFuelWeight.get()) &&
       Number.isFinite(vnavPrediction?.estimatedFuelOnBoard)
@@ -4619,12 +4620,12 @@ export abstract class FMCMainDisplay implements FmsDataInterface, FmsDisplayInte
 
   //TODO: Can this be util?
   private isZFWInRange(zfw: number) {
-    return 127.0 <= zfw && zfw <= 181.0;
+    return AirframeLimits.minZfw <= zfw && zfw <= AirframeLimits.maxZfw;
   }
 
   //TODO: Can this be util?
   private isZFWCGInRange(zfwcg: number) {
-    return 14.0 <= zfwcg && zfwcg <= 41.0;
+    return AirframeLimits.minZfwCg <= zfwcg && zfwcg <= AirframeLimits.maxZfwCg;
   }
 
   //TODO: Can this be util?

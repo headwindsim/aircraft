@@ -58,15 +58,37 @@ The fuselage is 10 frames shorter than the one of the A330-900. Seen from the wi
 (10.544 ft) further aft, everything behind it is 2.143 m (7.030 ft) further forward. The cockpit model has the node
 `A338_COCKPIT_OFFSET` for this.
 
-The payload stations are in three files, which must always have the same positions: `flight_model.cfg`,
-`config/a338x/a330-841/cabin.json5` and `src/wasm/systems/a320_systems/src/payload/mod.rs`.
+Positions in `flight_model.cfg` are in feet from the datum, negative values are further aft. For a place on the real
+aircraft, with `d` in metres behind the nose: `x = -22.2 - 23.19 * (d - 24.95) / 7.27`.
+
+`hdw-a338x-common/.../EFB/Assets/SeatOutlineBg.tsx` is the drawing behind the seats in the flyPad. It is a full copy with
+the shorter fuselage, the doors and the lavatories of the A330-800.
+
+## Weights, limits and cabin
+
+The values are those of the A330-841 WV820 with the cabin of OY-GKN: 42 + 263 = 305 seats. They come from the EASA data
+sheet A.004, the Airbus document "A330 Aircraft Characteristics" and the published seat map. Most of them are in more than
+one file, which must always agree:
+
+| Value                                  | Files                                                                                     |
+| -------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Payload stations, seats and cargo      | `flight_model.cfg`, `cabin.json5`, `src/wasm/systems/a320_systems/src/payload/mod.rs`     |
+| Empty weight and its center of gravity | `flight_model.cfg`, `airframe.json5`, `src/wasm/systems/a320_systems/src/airframe/mod.rs` |
+| Maximum weights and CG limits          | `flight_model.cfg`, `airframe.json5`, `src/systems/shared/src/AirframeLimits.ts` (MCDU)   |
+
+`AirframeLimits.ts` also has the empty weight, as the lowest zero fuel weight the MCDU accepts.
+
+These values are estimates, because no public source has them:
+
+- Empty weight 126 t. The weight of OY-GKN is not public, the Airbus reference value is 130.5 t.
+- Center of gravity of the empty aircraft, 26.2 % like the A330-900
+- Pitch inertia, scaled from the A330-900 with the length of the aircraft
+- CG limits below 200 t, for landing and in flight, derived from the A330-900
 
 ## Still the same as the A339X
 
 These parts need their own values before this is a real A330-800:
 
-- `flight_model.cfg`: empty weight and its center of gravity, inertia, fuselage length and center, position of the
-  horizontal and vertical stabilizer
-- `src/wasm/systems/a320_systems/src/airframe/mod.rs`: empty weight and its center of gravity
-- `cabin.json5`, `flypad-payload.json5` and `payload/mod.rs`: number of seats and rows (still 436 seats)
-- Maximum zero fuel weight of the MCDU (181 t) and maximum landing weight of the flyPad landing calculator (191 t)
+- `flight_model.cfg`: aerodynamic coefficients, area of the vertical stabilizer, roll and yaw inertia, contact points and
+  the positions of the fuel tanks
+- Speeds and performance tables

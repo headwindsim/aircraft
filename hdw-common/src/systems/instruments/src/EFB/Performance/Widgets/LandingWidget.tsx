@@ -102,6 +102,10 @@ export const LandingWidget = () => {
 
   const { arrivingAirport, arrivingMetar, arrivingRunway } = useAppSelector((state) => state.simbrief.data);
 
+  const { weights, performanceEnvelope } = useAppSelector((state) => state.config.airframeInfo.designLimits);
+  const minLandingWeight = weights.minZfw;
+  const maxLandingWeight = Math.max(...performanceEnvelope.mlw.map(([, weight]) => weight));
+
   useEffect(() => {
     // in case of head- or tailwind entry only, the runway heading is used to set the wind direction
     if (windEntry?.length) {
@@ -804,8 +808,8 @@ export const LandingWidget = () => {
                         Units.kilogramToPound,
                       )}
                       placeholder={weightUnit}
-                      min={weightUnit === 'kg' ? 127000 : 279987}
-                      max={weightUnit === 'kg' ? 191000 : 421083}
+                      min={weightUnit === 'kg' ? minLandingWeight : Math.round(Units.kilogramToPound(minLandingWeight))}
+                      max={weightUnit === 'kg' ? maxLandingWeight : Math.round(Units.kilogramToPound(maxLandingWeight))}
                       decimalPrecision={0}
                       onChange={handleWeightChange}
                       number

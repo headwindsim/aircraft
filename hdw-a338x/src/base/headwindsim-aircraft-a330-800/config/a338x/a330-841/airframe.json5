@@ -15,9 +15,11 @@
 // =======================================================================================
 // Last updated: 1 January 2027
 //
-// Weights and dimensions: Airbus A330 Aircraft Characteristics (Dec 2025), A330-800 WV820.
-// Not known for the A330-800 and therefore still those of the A330-900: minZfw (empty weight), maxCargo (has to match
-// cabin.json5) and the CG limits of the envelopes, which are only cut off at the lower A330-800 weights.
+// Sources:
+// - Weights and dimensions: EASA data sheet A.004 (issue 70), Airbus A330 Aircraft Characteristics (Dec 2025), WV820
+// - CG limits for takeoff: the same document, table "Maximum Pavement Loads". For the A330-900 this table has the same
+//   values as the weight and balance manual. Below 200 t, for landing and in flight: derived from the A330-900
+// - minZfw (empty weight): estimate, Airbus reference value 130499 kg
 {
     "configMajorVersion": 0,
     "configMinorVersion": 1,
@@ -32,10 +34,10 @@
         "weights": {
             "maxGw": 251000,     // kg
             "maxZfw": 176000,    // kg
-            "minZfw": 127000,    // kg
-            "maxGwCg": 41,      // %CG MAC
-            "maxZfwCg": 41,     // %CG MAC
-            "maxCargo": 44836,   // kg
+            "minZfw": 126000,    // kg
+            "maxGwCg": 39.7,      // %CG MAC
+            "maxZfwCg": 39.7,     // %CG MAC
+            "maxCargo": 37578,   // kg
             "maxFuel": 111665,   // kg
         },
         "endurance": {
@@ -44,36 +46,37 @@
         },
         "performanceEnvelope": {
             "mlw": [
-                [ 15, 127000 ],
-                [ 15, 186000 ],
-                [ 40.36, 186000 ],
-                [ 41, 173000 ],
-                [ 41, 127000 ],
-                [ 15, 127000 ]
+                [ 18, 126000 ],
+                [ 18, 186000 ],
+                [ 39, 186000 ],
+                [ 39.7, 173000 ],
+                [ 39.7, 126000 ],
+                [ 18, 126000 ]
             ],
             "mzfw": [
-                [ 15, 176000 ],
-                [ 40.5, 176000 ]
+                [ 18, 176000 ],
+                [ 39.5, 176000 ]
             ],
             "mtow": [
-                [ 15, 127000 ],
-                [ 15, 210000 ],
-                [ 20.61, 251000 ],
-                [ 33.00, 251000 ],
-                [ 38.60, 233000 ],
-                [ 39.90, 197200 ],
-                [ 32.45, 127000 ],
-                [ 15, 127000 ]
+                [ 18, 126000 ],
+                [ 18, 210000 ],
+                [ 23.6, 251000 ],
+                [ 35, 251000 ],
+                [ 37.5, 230000 ],
+                [ 38.4, 201000 ],
+                [ 39.6, 168000 ],
+                [ 35, 126000 ],
+                [ 18, 126000 ]
             ],
             "flight": [
-                [ 14, 127000 ],
-                [ 14, 210000 ],
-                [ 19.61, 251000 ],
-                [ 34.00, 251000 ],
-                [ 39.60, 233000 ],
-                [ 42, 173000 ],
-                [ 42, 127000 ],
-                [ 14, 127000 ]
+                [ 17, 126000 ],
+                [ 17, 210000 ],
+                [ 22.6, 251000 ],
+                [ 36, 251000 ],
+                [ 38.5, 230000 ],
+                [ 40.7, 173000 ],
+                [ 40.7, 126000 ],
+                [ 17, 126000 ]
             ]
         }
     },

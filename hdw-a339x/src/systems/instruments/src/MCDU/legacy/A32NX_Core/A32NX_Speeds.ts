@@ -1,4 +1,5 @@
 import { NXSpeeds } from '../NXSpeeds';
+import { AirframeLimits } from '@shared/AirframeLimits';
 import { FmgcFlightPhase } from '@shared/flightphase';
 
 /**
@@ -41,7 +42,7 @@ export class A32NX_Speeds {
       fhi = 5;
     }
     const fmGW = parseFloat(SimVar.GetSimVarValue('L:A32NX_FM_GROSS_WEIGHT', 'Number').toFixed(1));
-    const gw = fmGW === 0 ? 181.0 : fmGW; // MZFW = 181000KG
+    const gw = fmGW === 0 ? AirframeLimits.maxZfw : fmGW;
     const ldg = Math.round(SimVar.GetSimVarValue('GEAR POSITION:0', 'Enum'));
     const alt = this.round(Simplane.getAltitude());
 
