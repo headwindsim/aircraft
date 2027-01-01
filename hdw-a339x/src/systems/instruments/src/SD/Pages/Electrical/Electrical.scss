@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: GPL-3.0
+// Adapted from the two Headwind PR #135 page styles.
+@import '../../style';
+@import '../../../Common/definitions';
+
+#main-elec-ac,
+#main-elec-dc {
+  .Box {
+    stroke: $display-grey;
+    fill: none;
+    stroke-width: 2.5px;
+  }
+
+  path {
+    stroke: $display-white;
+    stroke-width: 2.25px;
+    stroke-linecap: square;
+    stroke-linejoin: miter;
+    fill: none;
+    &.Green {
+      stroke: $display-green;
+    }
+    &.Amber {
+      stroke: $display-amber;
+    }
+  }
+
+  rect.Bus {
+    fill: $display-grey;
+  }
+  tspan.Amber {
+    fill: $display-amber;
+  }
+
+  text {
+    fill: $display-white;
+    font-size: 21px;
+    &.Large {
+      font-size: 24px;
+    }
+    &.Small {
+      font-size: 18px;
+    }
+    &.Middle {
+      text-anchor: middle;
+    }
+    &.Right {
+      text-anchor: end;
+    }
+    &.Green {
+      fill: $display-green;
+    }
+    &.Amber {
+      fill: $display-amber;
+    }
+    &.Cyan {
+      fill: $display-cyan;
+    }
+    &.IdgAdvisory {
+      animation: idg-advisory 1s infinite alternate;
+    }
+  }
+}
+
+@keyframes idg-advisory {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.25;
+  }
+}
