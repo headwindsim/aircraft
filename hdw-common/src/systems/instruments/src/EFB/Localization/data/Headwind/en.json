@@ -1,5 +1,8 @@
 {
   "Headwind": {
+    "Fuel": {
+      "TrimTank": "Trim Tank"
+    },
     "Settings": {
       "AtsuAoc": {
         "TrafficSource": "ATSAW Traffic: Data Source",

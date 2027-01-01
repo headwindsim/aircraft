@@ -48,8 +48,8 @@ class FadecSimData_A339X {
     FLOAT64 fuelRightMain;  // Gallons
   };
   DataDefinitionVector fuelLRDataDef = {
-      {"FUEL TANK LEFT MAIN QUANTITY",  0, UNITS.Gallons}, //
-      {"FUEL TANK RIGHT MAIN QUANTITY", 0, UNITS.Gallons}  //
+      {"FUELSYSTEM TANK QUANTITY", 2, UNITS.Gallons}, // fuelLeftMain
+      {"FUELSYSTEM TANK QUANTITY", 3, UNITS.Gallons}  // fuelRightMain
   };
   DataDefinitionVariablePtr<FuelFeedTankData> fuelFeedTankDataPtr;
 
@@ -57,11 +57,13 @@ class FadecSimData_A339X {
     FLOAT64 fuelCenter;    // Gallons
     FLOAT64 fuelLeftAux;   // Gallons
     FLOAT64 fuelRightAux;  // Gallons
+    FLOAT64 fuelTrim;      // Gallons
   };
   DataDefinitionVector fuelCandAuxDataDef = {
-      {"FUEL TANK CENTER QUANTITY",    0, UNITS.Gallons}, //
-      {"FUEL TANK LEFT AUX QUANTITY",  0, UNITS.Gallons}, //
-      {"FUEL TANK RIGHT AUX QUANTITY", 0, UNITS.Gallons}  //
+      {"FUELSYSTEM TANK QUANTITY", 1, UNITS.Gallons}, // fuelCenter
+      {"FUELSYSTEM TANK QUANTITY", 4, UNITS.Gallons}, // fuelLeftAux
+      {"FUELSYSTEM TANK QUANTITY", 5, UNITS.Gallons}, // fuelRightAux
+      {"FUELSYSTEM TANK QUANTITY", 6, UNITS.Gallons}  // fuelTrim
   };
   DataDefinitionVariablePtr<FuelTankData> fuelCandAuxDataPtr;
 
@@ -109,11 +111,14 @@ class FadecSimData_A339X {
     FLOAT64 engineStarter[2];          // Bool
     FLOAT64 fuelPump1[2];              // Number
     FLOAT64 fuelPump2[2];              // Number
+    FLOAT64 fuelPumpStandby[2];        // Number
+    FLOAT64 fuelGravityFeed[2];        // Number
     FLOAT64 fuelTankQuantityCenter;    // Gallons
     FLOAT64 fuelTankQuantityLeft;      // Gallons
     FLOAT64 fuelTankQuantityLeftAux;   // Gallons
     FLOAT64 fuelTankQuantityRight;     // Gallons
     FLOAT64 fuelTankQuantityRightAux;  // Gallons
+    FLOAT64 fuelTankQuantityTrim;      // Gallons
     FLOAT64 fuelWeightPerGallon;       // Pounds
     FLOAT64 lineToCenterFlow[2];       // Gallons per hour
     FLOAT64 pressureAltitude;          // Feet
@@ -125,6 +130,8 @@ class FadecSimData_A339X {
     FLOAT64 xfrValveCenterOpen[2];     // Number
     FLOAT64 xfrValveOuter1[2];         // Number
     FLOAT64 xfrValveOuter2[2];         // Number
+    FLOAT64 xfrValveInnerToTrim[2];    // Number
+    FLOAT64 xfrValveTrimToInner[2];    // Number
   };
   DataDefinitionVector simVarsDataDef = {
       {"AIRSPEED MACH",                0,  UNITS.Mach     }, // airSpeedMach
@@ -144,11 +151,16 @@ class FadecSimData_A339X {
       {"FUELSYSTEM PUMP ACTIVE",       3,  UNITS.Number   }, // fuelPump1[1]
       {"FUELSYSTEM PUMP ACTIVE",       5,  UNITS.Number   }, // fuelPump2[0]
       {"FUELSYSTEM PUMP ACTIVE",       6,  UNITS.Number   }, // fuelPump2[1]
+      {"FUELSYSTEM PUMP ACTIVE",       8,  UNITS.Number   }, // fuelPumpStandby[0]
+      {"FUELSYSTEM PUMP ACTIVE",       9,  UNITS.Number   }, // fuelPumpStandby[1]
+      {"FUELSYSTEM PUMP ACTIVE",       10, UNITS.Number   }, // fuelGravityFeed[0]
+      {"FUELSYSTEM PUMP ACTIVE",       11, UNITS.Number   }, // fuelGravityFeed[1]
       {"FUELSYSTEM TANK QUANTITY",     1,  UNITS.Gallons  }, // fuelTankQuantityCenter
       {"FUELSYSTEM TANK QUANTITY",     2,  UNITS.Gallons  }, // fuelTankQuantityLeft
       {"FUELSYSTEM TANK QUANTITY",     4,  UNITS.Gallons  }, // fuelTankQuantityLeftAux
       {"FUELSYSTEM TANK QUANTITY",     3,  UNITS.Gallons  }, // fuelTankQuantityRight
       {"FUELSYSTEM TANK QUANTITY",     5,  UNITS.Gallons  }, // fuelTankQuantityRightAux
+      {"FUELSYSTEM TANK QUANTITY",     6,  UNITS.Gallons  }, // fuelTankQuantityTrim
       {"FUEL WEIGHT PER GALLON",       0,  UNITS.Pounds   }, // fuelWeightPerGallon
       {"FUELSYSTEM LINE FUEL FLOW",    27, UNITS.Gph      }, // lineToCenterFlow[0]
       {"FUELSYSTEM LINE FUEL FLOW",    28, UNITS.Gph      }, // lineToCenterFlow[1]
@@ -168,6 +180,10 @@ class FadecSimData_A339X {
       {"FUELSYSTEM VALVE OPEN",        7,  UNITS.Number   }, // xfrValveOuter1[1]
       {"FUELSYSTEM VALVE OPEN",        4,  UNITS.Number   }, // xfrValveOuter2[0]
       {"FUELSYSTEM VALVE OPEN",        5,  UNITS.Number   }, // xfrValveOuter2[1]
+      {"FUELSYSTEM VALVE OPEN",        14, UNITS.Number   }, // xfrValveInnerToTrim[0]
+      {"FUELSYSTEM VALVE OPEN",        15, UNITS.Number   }, // xfrValveInnerToTrim[1]
+      {"FUELSYSTEM VALVE OPEN",        17, UNITS.Number   }, // xfrValveTrimToInner[0]
+      {"FUELSYSTEM VALVE OPEN",        18, UNITS.Number   }, // xfrValveTrimToInner[1]
   };
   DataDefinitionVariablePtr<SimVarsData> simVarsDataPtr;
 
@@ -210,6 +226,7 @@ class FadecSimData_A339X {
   NamedVariablePtr fuelLeftPre;      // Pounds
   NamedVariablePtr fuelPumpState[2];
   NamedVariablePtr fuelRightPre;
+  NamedVariablePtr fuelTrimPre;  // Pounds
   NamedVariablePtr packsState[2];
   NamedVariablePtr refuelRate;
   NamedVariablePtr refuelStartedByUser;
@@ -343,6 +360,7 @@ class FadecSimData_A339X {
     fuelPumpState[L] = dm->make_named_var("A32NX_PUMP_STATE:1", UNITS.Number, AUTO_READ_WRITE);
     fuelPumpState[R] = dm->make_named_var("A32NX_PUMP_STATE:2", UNITS.Number, AUTO_READ_WRITE);
     fuelRightPre     = dm->make_named_var("A32NX_FUEL_RIGHT_PRE", UNITS.Number, AUTO_READ_WRITE);
+    fuelTrimPre      = dm->make_named_var("A32NX_FUEL_TRIM_PRE", UNITS.Number, AUTO_READ_WRITE);
 
     thrustLimitType  = dm->make_named_var("A32NX_AUTOTHRUST_THRUST_LIMIT_TYPE", UNITS.Number, AUTO_READ);
     thrustLimitIdle  = dm->make_named_var("A32NX_AUTOTHRUST_THRUST_LIMIT_IDLE", UNITS.Number, AUTO_WRITE);
@@ -398,6 +416,7 @@ class FadecSimData_A339X {
     fuelPumpState[L]->setAndWriteToSim(0);
     fuelPumpState[R]->setAndWriteToSim(0);
     fuelRightPre->setAndWriteToSim(0);
+    fuelTrimPre->setAndWriteToSim(0);
     thrustLimitClimb->setAndWriteToSim(0);
     thrustLimitFlex->setAndWriteToSim(0);
     thrustLimitIdle->setAndWriteToSim(0);

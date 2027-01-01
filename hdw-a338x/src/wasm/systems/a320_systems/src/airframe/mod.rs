@@ -15,6 +15,9 @@ pub struct A320Airframe {
     // trim_horizontal_stabilizer: f64,
 }
 impl A320Airframe {
+    /// Position of the trim tank in the horizontal stabilizer, further forward than in the A339X. It has to be the same as in flight_model.cfg.
+    pub const TRIM_TANK_POSITION: (f64, f64, f64) = (-112.4, 0., 23.5);
+
     const LOADSHEET: LoadsheetInfo = LoadsheetInfo {
         operating_empty_weight_kg: 126000.,
         operating_empty_position: (-28.276, 0., 0.),

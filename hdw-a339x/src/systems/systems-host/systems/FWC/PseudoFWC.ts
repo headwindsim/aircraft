@@ -43,6 +43,7 @@ import { A32NXAdrBusEvents } from '../../../shared/src/publishers/A32NXAdrBusPub
 import { A32NXDisplayManagementEvents } from '../../../shared/src/publishers/A32NXDisplayManagementPublisher';
 import { A32NXElectricalSystemEvents } from '../../../shared/src/publishers/A32NXElectricalSystemPublisher';
 import { A32NXFcuBusEvents } from '../../../shared/src/publishers/A32NXFcuBusPublisher';
+import { FuelPumpMonitor } from './FuelPumpMonitor';
 import { FwsSoundManager } from './FwsSoundManager';
 // FIXME should not import from instruments
 import { PseudoFwcSimvars } from '../../../instruments/src/MsfsAvionicsCommon/providers/PseudoFwcPublisher';
@@ -999,6 +1000,30 @@ export class PseudoFWC {
 
   private readonly rightOuterInnerValve = ConsumerSubject.create(null, 0);
 
+  private readonly centerToTrimValve = ConsumerSubject.create(null, 0);
+
+  private readonly leftInnerToTrimValve = ConsumerSubject.create(null, 0);
+
+  private readonly rightInnerToTrimValve = ConsumerSubject.create(null, 0);
+
+  private readonly trimToCenterValve = ConsumerSubject.create(null, 0);
+
+  private readonly trimToLeftInnerValve = ConsumerSubject.create(null, 0);
+
+  private readonly trimToRightInnerValve = ConsumerSubject.create(null, 0);
+
+  /** The trim tank has been emptied for the landing */
+  private readonly trimTankTransferred = Subject.create(false);
+
+  /** Fuel flows from an outer to an inner tank */
+  private readonly outerTankTransfer = Subject.create(false);
+
+  /** The outer tanks are empty after a transfer */
+  private readonly outerTankTransferred = Subject.create(false);
+
+  /** The last fuel in the outer tanks is or was part of a transfer */
+  private outerTankTransferLatch = false;
+
   private readonly rightFuelLow = Subject.create(false);
 
   private readonly rightFuelLowConfirm = new NXLogicConfirmNode(30, true);
@@ -1006,6 +1031,10 @@ export class PseudoFWC {
   private readonly rightFuelPump1Auto = ConsumerValue.create(null, false);
 
   private readonly rightFuelPump2Auto = ConsumerValue.create(null, false);
+
+  private readonly leftFuelPumpMonitor = new FuelPumpMonitor();
+
+  private readonly rightFuelPumpMonitor = new FuelPumpMonitor();
 
   private readonly fuelCtrTankModeSelMan = ConsumerValue.create(null, false);
 
@@ -1861,6 +1890,12 @@ export class PseudoFWC {
     this.leftFuelPump1Auto.setConsumer(sub.on('fuel_pump_switch_2'));
     this.leftFuelPump2Auto.setConsumer(sub.on('fuel_pump_switch_5'));
     this.rightOuterInnerValve.setConsumer(sub.on('fuel_valve_open_5'));
+    this.centerToTrimValve.setConsumer(sub.on('fuel_valve_open_13'));
+    this.leftInnerToTrimValve.setConsumer(sub.on('fuel_valve_open_14'));
+    this.rightInnerToTrimValve.setConsumer(sub.on('fuel_valve_open_15'));
+    this.trimToCenterValve.setConsumer(sub.on('fuel_valve_open_16'));
+    this.trimToLeftInnerValve.setConsumer(sub.on('fuel_valve_open_17'));
+    this.trimToRightInnerValve.setConsumer(sub.on('fuel_valve_open_18'));
     this.rightFuelPump1Auto.setConsumer(sub.on('fuel_pump_switch_3'));
     this.rightFuelPump2Auto.setConsumer(sub.on('fuel_pump_switch_6'));
 
@@ -3326,16 +3361,50 @@ export class PseudoFWC {
 
     /* FUEL */
     const fuelGallonsToKg = SimVar.GetSimVarValue('FUEL WEIGHT PER GALLON', 'kilogram');
-    this.centerFuelQuantity.set(SimVar.GetSimVarValue('FUEL TANK CENTER QUANTITY', 'gallons') * fuelGallonsToKg);
-    this.fuelXFeedPBOn.set(SimVar.GetSimVarValue('L:XMLVAR_Momentary_PUSH_OVHD_FUEL_XFEED_Pressed', 'bool'));
+    this.centerFuelQuantity.set(SimVar.GetSimVarValue('FUELSYSTEM TANK QUANTITY:1', 'gallons') * fuelGallonsToKg);
+    this.fuelXFeedPBOn.set(!!SimVar.GetSimVarValue('FUELSYSTEM VALVE SWITCH:3', 'bool'));
+    this.trimTankTransferred.set(!!SimVar.GetSimVarValue('L:A32NX_FUEL_TRIM_TANK_TRANSFERRED', 'bool'));
 
-    const leftInnerFuelQuantity = SimVar.GetSimVarValue('FUEL TANK LEFT MAIN QUANTITY', 'gallons') * fuelGallonsToKg;
-    const rightInnerFuelQuantity = SimVar.GetSimVarValue('FUEL TANK RIGHT MAIN QUANTITY', 'gallons') * fuelGallonsToKg;
+    // The valves stay open for some minutes after a tank is empty
+    const leftOuterHasFuel = SimVar.GetSimVarValue('FUELSYSTEM TANK QUANTITY:4', 'gallons') > 1;
+    const rightOuterHasFuel = SimVar.GetSimVarValue('FUELSYSTEM TANK QUANTITY:5', 'gallons') > 1;
+    this.outerTankTransfer.set(
+      (leftOuterHasFuel && this.leftOuterInnerValve.get() > 0) ||
+        (rightOuterHasFuel && this.rightOuterInnerValve.get() > 0),
+    );
+    if (leftOuterHasFuel || rightOuterHasFuel) {
+      this.outerTankTransferLatch = this.outerTankTransfer.get();
+    }
+    this.outerTankTransferred.set(!leftOuterHasFuel && !rightOuterHasFuel && this.outerTankTransferLatch);
+
+    const leftInnerFuelQuantity = SimVar.GetSimVarValue('FUELSYSTEM TANK QUANTITY:2', 'gallons') * fuelGallonsToKg;
+    const rightInnerFuelQuantity = SimVar.GetSimVarValue('FUELSYSTEM TANK QUANTITY:3', 'gallons') * fuelGallonsToKg;
     const leftFuelLow = leftInnerFuelQuantity < 2520;
     const rightFuelLow = rightInnerFuelQuantity < 2520;
     this.lrTankLow.set(this.lrTankLowConfirm.write(leftFuelLow && rightFuelLow, deltaTime));
     this.leftFuelLow.set(this.leftFuelLowConfirm.write(leftFuelLow && !this.lrTankLow.get(), deltaTime));
     this.rightFuelLow.set(this.rightFuelLowConfirm.write(rightFuelLow && !this.lrTankLow.get(), deltaTime));
+
+    const isFuelPumpRunning = (pump: number): boolean =>
+      !!SimVar.GetSimVarValue(`FUELSYSTEM PUMP ACTIVE:${pump}`, 'bool');
+    this.leftFuelPumpMonitor.update(
+      {
+        mainPumpsOn: [this.leftFuelPump1Auto.get(), this.leftFuelPump2Auto.get()],
+        mainPumpsRunning: [isFuelPumpRunning(2), isFuelPumpRunning(5)],
+        standbyPumpRunning: isFuelPumpRunning(8),
+        elecEmergency: this.elecEmergency.get(),
+      },
+      deltaTime,
+    );
+    this.rightFuelPumpMonitor.update(
+      {
+        mainPumpsOn: [this.rightFuelPump1Auto.get(), this.rightFuelPump2Auto.get()],
+        mainPumpsRunning: [isFuelPumpRunning(3), isFuelPumpRunning(6)],
+        standbyPumpRunning: isFuelPumpRunning(9),
+        elecEmergency: this.elecEmergency.get(),
+      },
+      deltaTime,
+    );
 
     /* F/CTL */
     const fcdc1DiscreteWord1 = Arinc429Word.fromSimVarValue('L:A32NX_FCDC_1_DISCRETE_WORD_1');
@@ -4441,14 +4510,15 @@ export class PseudoFWC {
     }
 
     /* T.O. CONFIG CHECK */
-    // TODO Note that fuel tank low pressure and gravity feed warnings are not included
     const systemStatus =
       !this.gen12NotOperating.get() &&
       !this.greenLP.get() &&
       !this.yellowLP.get() &&
       !this.blueLP.get() &&
       this.eng1pumpPBisAuto.get() &&
-      this.eng2pumpPBisAuto.get();
+      this.eng2pumpPBisAuto.get() &&
+      !this.leftFuelPumpMonitor.wingPumpsLowPressure.get() &&
+      !this.rightFuelPumpMonitor.wingPumpsLowPressure.get();
 
     const cabinMidLeft = SimVar.GetSimVarValue('INTERACTIVE POINT OPEN:0', 'percent');
     const catering1 = SimVar.GetSimVarValue('INTERACTIVE POINT OPEN:1', 'percent');
@@ -6774,6 +6844,86 @@ export class PseudoFWC {
       sysPage: EcamSysPage.HYD,
       side: 'LEFT',
     },
+    2800010: {
+      // L WING PUMPS LO PR
+      flightPhaseInhib: [1, 3, 4, 5, 7, 8, 10],
+      simVarIsActive: this.leftFuelPumpMonitor.wingPumpsLowPressure,
+      whichCodeToReturn: () => [
+        0,
+        !this.fuelXFeedPBOn.get() ? 1 : null,
+        !this.fuelXFeedPBOn.get() ? 2 : null,
+        this.leftFuelPump1Auto.get() || this.leftFuelPump2Auto.get() ? 3 : null,
+        4,
+        5,
+      ],
+      codesToReturn: ['280001001', '280001002', '280001003', '280001004', '280001005', '280001006'],
+      memoInhibit: () => false,
+      failure: 2,
+      sysPage: EcamSysPage.FUEL,
+      side: 'LEFT',
+    },
+    2800020: {
+      // R WING PUMPS LO PR
+      flightPhaseInhib: [1, 3, 4, 5, 7, 8, 10],
+      simVarIsActive: this.rightFuelPumpMonitor.wingPumpsLowPressure,
+      whichCodeToReturn: () => [
+        0,
+        !this.fuelXFeedPBOn.get() ? 1 : null,
+        !this.fuelXFeedPBOn.get() ? 2 : null,
+        this.rightFuelPump1Auto.get() || this.rightFuelPump2Auto.get() ? 3 : null,
+        4,
+        5,
+      ],
+      codesToReturn: ['280002001', '280002002', '280002003', '280002004', '280002005', '280002006'],
+      memoInhibit: () => false,
+      failure: 2,
+      sysPage: EcamSysPage.FUEL,
+      side: 'LEFT',
+    },
+    2800030: {
+      // LEFT PUMP 1 LO PR
+      flightPhaseInhib: [1, 3, 4, 5, 7, 8, 10],
+      simVarIsActive: this.leftFuelPumpMonitor.pump1LowPressure,
+      whichCodeToReturn: () => [0, 1],
+      codesToReturn: ['280003001', '280003002'],
+      memoInhibit: () => false,
+      failure: 2,
+      sysPage: EcamSysPage.FUEL,
+      side: 'LEFT',
+    },
+    2800040: {
+      // LEFT PUMP 2 LO PR
+      flightPhaseInhib: [1, 3, 4, 5, 7, 8, 10],
+      simVarIsActive: this.leftFuelPumpMonitor.pump2LowPressure,
+      whichCodeToReturn: () => [0, 1],
+      codesToReturn: ['280004001', '280004002'],
+      memoInhibit: () => false,
+      failure: 2,
+      sysPage: EcamSysPage.FUEL,
+      side: 'LEFT',
+    },
+    2800050: {
+      // RIGHT PUMP 1 LO PR
+      flightPhaseInhib: [1, 3, 4, 5, 7, 8, 10],
+      simVarIsActive: this.rightFuelPumpMonitor.pump1LowPressure,
+      whichCodeToReturn: () => [0, 1],
+      codesToReturn: ['280005001', '280005002'],
+      memoInhibit: () => false,
+      failure: 2,
+      sysPage: EcamSysPage.FUEL,
+      side: 'LEFT',
+    },
+    2800060: {
+      // RIGHT PUMP 2 LO PR
+      flightPhaseInhib: [1, 3, 4, 5, 7, 8, 10],
+      simVarIsActive: this.rightFuelPumpMonitor.pump2LowPressure,
+      whichCodeToReturn: () => [0, 1],
+      codesToReturn: ['280006001', '280006002'],
+      memoInhibit: () => false,
+      failure: 2,
+      sysPage: EcamSysPage.FUEL,
+      side: 'LEFT',
+    },
     2800145: {
       // L+R WING TK LO LVL
       flightPhaseInhib: [3, 4, 5, 7, 8, 9],
@@ -6933,16 +7083,16 @@ export class PseudoFWC {
       side: 'LEFT',
     },
     '0000050': {
-      // REFUEL IN PROCESS
-      flightPhaseInhib: [],
+      // REFUEL IN PROCESS, REFUEL PNL after engine start
+      flightPhaseInhib: [3, 4, 5, 6, 7, 8, 9],
       simVarIsActive: MappedSubject.create(
         ([fuel, usrStartRefueling]) => !!(fuel === 100 || usrStartRefueling),
         this.fuel,
         this.usrStartRefueling,
       ),
 
-      whichCodeToReturn: () => [0],
-      codesToReturn: ['000005001'],
+      whichCodeToReturn: () => [this.fwcFlightPhase.get() === 2 ? 1 : 0],
+      codesToReturn: ['000005001', '000005002'],
       memoInhibit: () => this.toMemo.get() || this.ldgMemo.get(),
       side: 'LEFT',
     },
@@ -7121,15 +7271,41 @@ export class PseudoFWC {
       side: 'LEFT',
     },
     '0000105': {
-      // OUTR TK FUEL XFRD
-      flightPhaseInhib: [], // Plus check that outer tanks not empty
+      // OUTR TK XFR, OUTR TK XFRD
+      flightPhaseInhib: [],
       simVarIsActive: MappedSubject.create(
-        ([leftOuterInnerValve, rightOuterInnerValve]) => !!leftOuterInnerValve || !!rightOuterInnerValve,
-        this.leftOuterInnerValve,
-        this.rightOuterInnerValve,
+        ([transfer, transferred]) => transfer || transferred,
+        this.outerTankTransfer,
+        this.outerTankTransferred,
+      ),
+      whichCodeToReturn: () => [this.outerTankTransfer.get() ? 1 : 0],
+      codesToReturn: ['000010501', '000010502'],
+      memoInhibit: () => this.toMemo.get() || this.ldgMemo.get(),
+      side: 'LEFT',
+    },
+    '0000106': {
+      // TRIM TK XFR
+      flightPhaseInhib: [],
+      simVarIsActive: MappedSubject.create(
+        (valves) => valves.some((valve) => valve > 0),
+        this.centerToTrimValve,
+        this.leftInnerToTrimValve,
+        this.rightInnerToTrimValve,
+        this.trimToCenterValve,
+        this.trimToLeftInnerValve,
+        this.trimToRightInnerValve,
       ),
       whichCodeToReturn: () => [0],
-      codesToReturn: ['000010501'], // config memo
+      codesToReturn: ['000010601'],
+      memoInhibit: () => this.toMemo.get() || this.ldgMemo.get(),
+      side: 'LEFT',
+    },
+    '0000107': {
+      // T TK XFRD
+      flightPhaseInhib: [1, 2, 3, 4, 5, 10],
+      simVarIsActive: this.trimTankTransferred,
+      whichCodeToReturn: () => [0],
+      codesToReturn: ['000010701'],
       memoInhibit: () => this.toMemo.get() || this.ldgMemo.get(),
       side: 'LEFT',
     },

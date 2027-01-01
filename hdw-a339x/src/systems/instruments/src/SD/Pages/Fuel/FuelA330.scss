@@ -1,0 +1,68 @@
+@import "../../../Common/definitions";
+
+// Adds to Fuel.scss what only the fuel page of the A330 needs
+#sd-fuel-page {
+  .FillGreen {
+    fill: $display-green;
+  }
+
+  // The engines are closer to the middle than on the A320
+  .UsedQuantity {
+    font-size: $font-size-huge;
+  }
+
+  .CollectorCellQuantity {
+    fill: $display-green;
+    font-size: $font-size-medium;
+    text-anchor: middle;
+    alignment-baseline: central;
+  }
+
+  .Temperature {
+    fill: $display-green;
+    font-size: $font-size-medium;
+    text-anchor: end;
+    alignment-baseline: central;
+  }
+
+  .TemperatureUnit {
+    fill: $display-cyan;
+    font-size: $font-size-small;
+    letter-spacing: -2px;
+    alignment-baseline: central;
+  }
+
+  .TankQuantity.Abnormal,
+  .Temperature.Abnormal {
+    fill: $display-amber;
+  }
+
+  .Pulse {
+    animation: fuel-quantity-pulse 1s step-end infinite;
+  }
+
+  .TotalLabel {
+    fill: $display-white;
+    font-size: $font-size-xlarge;
+  }
+
+  .TotalValue {
+    fill: $display-green;
+    font-size: $font-size-xlarge;
+  }
+
+  .TotalUnit {
+    fill: $display-cyan;
+    font-size: $font-size-medium;
+  }
+}
+
+@keyframes fuel-quantity-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.35;
+  }
+}

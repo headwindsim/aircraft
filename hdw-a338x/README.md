@@ -78,10 +78,19 @@ one file, which must always agree:
 
 `AirframeLimits.ts` also has the empty weight, as the lowest zero fuel weight the MCDU accepts.
 
-The positions of the fuel tanks are the same in both aircraft. They are in the `flight_model.cfg` of each aircraft and in
-`hdw-a339x/src/wasm/systems/a320_systems/src/fuel/mod.rs`, which the A338X uses as well. They are not the real places of the
-tanks: the simulator has no trim tank and a tank cannot move its center of gravity with the fuel quantity. The positions are
-chosen so that the total fuel has its real center of gravity, within about 1.5 % MAC on average.
+The positions of the fuel tanks are the same in both aircraft, except for the trim tank, which is further forward in the
+shorter A338X. They are in two places:
+
+- all tanks: `flight_model.cfg` of each aircraft
+- trim tank: `TRIM_TANK_POSITION` in `airframe/mod.rs` of each aircraft, the other tanks:
+  `hdw-a339x/src/wasm/systems/a320_systems/src/fuel/mod.rs`, which the A338X uses as well
+
+They are not the real places of the tanks, because a tank in the simulator cannot move its center of gravity with the fuel
+quantity. The positions are chosen so that the total fuel has its real center of gravity, within about 1 % MAC on average and
+2 % MAC at most.
+
+The automatic center of gravity control with the trim tank is in `hdw-a339x/src/systems/systems-host/systems/FuelTransfer`, and
+both aircraft use the same target.
 
 These values are estimates, because no public source has them:
 

@@ -1,6 +1,7 @@
 // Copyright (c) 2023-2024 FlyByWire Simulations
 // SPDX-License-Identifier: GPL-3.0
 
+#include <algorithm>
 #include <iostream>
 #include <string>
 
@@ -35,6 +36,13 @@ void FuelConfiguration_A339X::loadConfigurationFromIni() {
   fuelRight    = mINI::INITypeConversion::getDouble(ini, INI_SECTION_FUEL, INI_SECTION_FUEL_RIGHT_QUANTITY, fuelRightDefault);
   fuelLeftAux  = mINI::INITypeConversion::getDouble(ini, INI_SECTION_FUEL, INI_SECTION_FUEL_LEFT_AUX_QUANTITY, fuelLeftAuxDefault);
   fuelRightAux = mINI::INITypeConversion::getDouble(ini, INI_SECTION_FUEL, INI_SECTION_FUEL_RIGHT_AUX_QUANTITY, fuelRightAuxDefault);
+  fuelTrim     = mINI::INITypeConversion::getDouble(ini, INI_SECTION_FUEL, INI_SECTION_FUEL_TRIM_QUANTITY, fuelTrimDefault);
+
+  // Files from before the trim tank was added have its fuel in the center tank
+  if (fuelCenter > centerCapacity) {
+    fuelTrim   = (std::min)(fuelTrim + fuelCenter - centerCapacity, trimCapacity);
+    fuelCenter = centerCapacity;
+  }
 
   LOG_DEBUG("Fadec::FuelConfiguration_A339X: loaded fuel configuration from " + configFilename + " with the following values:");
   LOG_DEBUG("Fadec::FuelConfiguration_A339X: " + this->toString());
@@ -54,6 +62,7 @@ void FuelConfiguration_A339X::saveConfigurationToIni() {
   ini[INI_SECTION_FUEL][INI_SECTION_FUEL_RIGHT_QUANTITY]     = std::to_string(this->fuelRight);
   ini[INI_SECTION_FUEL][INI_SECTION_FUEL_LEFT_AUX_QUANTITY]  = std::to_string(this->fuelLeftAux);
   ini[INI_SECTION_FUEL][INI_SECTION_FUEL_RIGHT_AUX_QUANTITY] = std::to_string(this->fuelRightAux);
+  ini[INI_SECTION_FUEL][INI_SECTION_FUEL_TRIM_QUANTITY]      = std::to_string(this->fuelTrim);
 
   if (!iniFile.write(ini, true)) {
     LOG_ERROR("Fadec::FuelConfiguration_A339X: failed to write engine conf " + configFilename + " due to error \"" + strerror(errno) +
@@ -73,6 +82,7 @@ std::string FuelConfiguration_A339X::toString() const {
       << ", fuelRight: " << fuelRight        //
       << ", fuelLeftAux: " << fuelLeftAux    //
       << ", fuelRightAux: " << fuelRightAux  //
+      << ", fuelTrim: " << fuelTrim          //
       << " }";
   return oss.str();
 }

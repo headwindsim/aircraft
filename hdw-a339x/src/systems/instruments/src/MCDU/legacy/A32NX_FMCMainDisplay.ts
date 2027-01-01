@@ -1385,6 +1385,7 @@ export abstract class FMCMainDisplay implements FmsDataInterface, FmsDisplayInte
     if (this.updateAutopilotCooldown < 0) {
       this.fgAcquisition();
       this.updatePerfSpeeds();
+      this.updateTimeToDestination();
       this.updateConstraints();
       this.updateManagedSpeed();
       const currentApMasterStatus = SimVar.GetSimVarValue('AUTOPILOT MASTER', 'boolean');
@@ -1470,6 +1471,14 @@ export abstract class FMCMainDisplay implements FmsDataInterface, FmsDisplayInte
       }
       this.updateAutopilotCooldown = this._apCooldown;
     }
+  }
+
+  /**
+   * The fuel system uses this time to empty the trim tank before the landing
+   */
+  private updateTimeToDestination(): void {
+    const time = this.guidanceController.vnavDriver.getDestinationPrediction()?.secondsFromPresent;
+    SimVar.SetSimVarValue('L:A32NX_FM_TIME_TO_DESTINATION', 'number', Number.isFinite(time) ? Math.max(time, 0) : 0);
   }
 
   /**

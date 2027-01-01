@@ -2318,6 +2318,29 @@ In the variables below, {number} should be replaced with one item in the set: { 
     - Number (lbs)
     - Previous deltaTime fuel for the center tank
 
+- A32NX_FUEL_TRIM_PRE
+    - Number (lbs)
+    - Previous deltaTime fuel for the trim tank
+
+- A32NX_FUEL_TRIM_DESIRED
+    - Number (gallons)
+    - Target of the refuelling for the trim tank, set by the flyPad or the MCDU
+
+- A32NX_FUEL_TRIM_TANK_TRANSFERRED
+    - Bool
+    - The automatic forward transfer has emptied the trim tank for the landing. Stays true until the next takeoff
+
+- A32NX_FUEL_TEMPERATURE_LEFT_OUTER
+- A32NX_FUEL_TEMPERATURE_LEFT_INNER
+- A32NX_FUEL_TEMPERATURE_RIGHT_INNER
+- A32NX_FUEL_TEMPERATURE_TRIM
+    - Celsius
+    - Estimated fuel temperature of the tank, the simulator has none. The right outer tank has no indication
+
+- A32NX_FM_TIME_TO_DESTINATION
+    - Number (seconds)
+    - Predicted flight time to the destination, 0 if it is not known. Starts the forward transfer of the trim tank
+
 - A32NX_ENGINE_OIL_TOTAL:{index}
     - Number (quarts)
     - Total engine {index} oil quantity in the oil system (tank + circuit)

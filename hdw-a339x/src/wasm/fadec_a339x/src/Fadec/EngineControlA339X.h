@@ -71,6 +71,7 @@ class EngineControl_A339X {
   static constexpr int    MAX_OIL             = 200;
   static constexpr int    MIN_OIL             = 140;
   static constexpr double FUEL_RATE_THRESHOLD = 661;  // lbs/sec for determining fuel ui tampering
+  static constexpr double MAX_REFUEL_STEP     = 200;  // gallons, about one second of refueling all tanks at the "Fast" rate
 
   /**
    * @enum EngineState

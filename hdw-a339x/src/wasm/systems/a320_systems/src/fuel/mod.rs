@@ -1,5 +1,6 @@
 // Note: Fuel system for now is still handled in MSFS. This is used for calculating fuel-related factors.
 
+use crate::airframe::A320Airframe;
 use nalgebra::Vector3;
 use systems::{
     fuel::{FuelCG, FuelInfo, FuelPayload, FuelPump, FuelPumpProperties, FuelSystem},
@@ -18,6 +19,7 @@ pub trait FuelLevel {
     fn left_outer_tank_has_fuel(&self) -> bool;
     fn right_outer_tank_has_fuel(&self) -> bool;
     fn center_tank_has_fuel(&self) -> bool;
+    fn trim_tank_has_fuel(&self) -> bool;
 }
 
 pub enum A320FuelTankType {
@@ -26,6 +28,7 @@ pub enum A320FuelTankType {
     LeftOuter,
     RightInner,
     RightOuter,
+    Trim,
 }
 
 impl From<A320FuelTankType> for usize {
@@ -41,47 +44,53 @@ impl From<usize> for A320FuelTankType {
             2 => A320FuelTankType::LeftOuter,
             3 => A320FuelTankType::RightInner,
             4 => A320FuelTankType::RightOuter,
+            5 => A320FuelTankType::Trim,
             i => panic!("Cannot convert from {} to A320FuelTankType.", i),
         }
     }
 }
 
 pub struct A320Fuel {
-    fuel_system: FuelSystem<5, 5>,
+    fuel_system: FuelSystem<6, 7>,
 }
 impl A320Fuel {
-    // The center tank also has the fuel of the trim tank. The longitudinal positions are chosen so that the total fuel has
-    // its real center of gravity. They have to be the same as in flight_model.cfg of the A339X and the A338X.
-    pub const A320_FUEL: [FuelInfo<'static>; 5] = [
+    // The longitudinal positions are chosen so that the total fuel has its real center of gravity. They have to be the same as
+    // in flight_model.cfg of the A339X and the A338X. Only the trim tank is at a different place in each aircraft.
+    pub const A320_FUEL: [FuelInfo<'static>; 6] = [
         FuelInfo {
-            fuel_tank_id: "FUEL TANK CENTER QUANTITY",
-            position: (-23.6, 0., 4.),
-            total_capacity_gallons: 12625.,
+            fuel_tank_id: "FUELSYSTEM TANK QUANTITY:1",
+            position: (-22.9, 0., 4.),
+            total_capacity_gallons: 10979.,
         },
         FuelInfo {
-            fuel_tank_id: "FUEL TANK LEFT MAIN QUANTITY",
-            position: (-28.9, -33.8, 1.3),
+            fuel_tank_id: "FUELSYSTEM TANK QUANTITY:2",
+            position: (-23., -33.8, 1.3),
             total_capacity_gallons: 11095.,
         },
         FuelInfo {
-            fuel_tank_id: "FUEL TANK LEFT AUX QUANTITY",
+            fuel_tank_id: "FUELSYSTEM TANK QUANTITY:4",
             position: (-45.7, -70.0, 6.1),
             total_capacity_gallons: 964.,
         },
         FuelInfo {
-            fuel_tank_id: "FUEL TANK RIGHT MAIN QUANTITY",
-            position: (-28.9, 33.8, 1.3),
+            fuel_tank_id: "FUELSYSTEM TANK QUANTITY:3",
+            position: (-23., 33.8, 1.3),
             total_capacity_gallons: 11095.,
         },
         FuelInfo {
-            fuel_tank_id: "FUEL TANK RIGHT AUX QUANTITY",
+            fuel_tank_id: "FUELSYSTEM TANK QUANTITY:5",
             position: (-45.7, 70.0, 6.1),
             total_capacity_gallons: 964.,
+        },
+        FuelInfo {
+            fuel_tank_id: "FUELSYSTEM TANK QUANTITY:6",
+            position: A320Airframe::TRIM_TANK_POSITION,
+            total_capacity_gallons: 1646.,
         },
     ];
 
     // TODO: connect MSFS fuel pumps to power logic
-    const FUEL_PUMPS: [(usize, FuelPumpProperties); 5] = [
+    const FUEL_PUMPS: [(usize, FuelPumpProperties); 7] = [
         // Left main tank pump 1
         (
             2,
@@ -111,6 +120,22 @@ impl A320Fuel {
             6,
             FuelPumpProperties {
                 powered_by: ElectricalBusType::Virtual("FUEL_PUMP_2_SUPPLY"),
+                consumption_current_ampere: 8.,
+            },
+        ),
+        // Left main tank standby pump
+        (
+            8,
+            FuelPumpProperties {
+                powered_by: ElectricalBusType::AlternatingCurrent(1),
+                consumption_current_ampere: 8.,
+            },
+        ),
+        // Right main tank standby pump
+        (
+            9,
+            FuelPumpProperties {
+                powered_by: ElectricalBusType::AlternatingCurrent(1),
                 consumption_current_ampere: 8.,
             },
         ),
@@ -168,6 +193,12 @@ impl A320Fuel {
             .tank_has_fuel(A320FuelTankType::RightOuter.into())
     }
 
+    #[allow(dead_code)]
+    fn trim_tank_has_fuel(&self) -> bool {
+        self.fuel_system
+            .tank_has_fuel(A320FuelTankType::Trim.into())
+    }
+
     fn fore_aft_center_of_gravity(&self) -> f64 {
         self.center_of_gravity().x
     }
@@ -195,6 +226,9 @@ impl FuelLevel for A320Fuel {
     }
     fn center_tank_has_fuel(&self) -> bool {
         self.center_tank_has_fuel()
+    }
+    fn trim_tank_has_fuel(&self) -> bool {
+        self.trim_tank_has_fuel()
     }
 }
 impl FuelPayload for A320Fuel {

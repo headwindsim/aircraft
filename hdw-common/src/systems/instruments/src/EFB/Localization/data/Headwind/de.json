@@ -1,5 +1,8 @@
 {
   "Headwind": {
+    "Fuel": {
+      "TrimTank": "Trimmtank"
+    },
     "Settings": {
       "AtsuAoc": {
         "OptionalA32nxErrorReporting": "Optionale Headwind Simulations-Fehlerberichterstattung"

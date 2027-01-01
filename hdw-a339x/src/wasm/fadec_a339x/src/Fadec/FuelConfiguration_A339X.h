@@ -13,6 +13,7 @@
 #define INI_SECTION_FUEL_RIGHT_QUANTITY "FUEL_RIGHT_QUANTITY"
 #define INI_SECTION_FUEL_LEFT_AUX_QUANTITY "FUEL_LEFT_AUX_QUANTITY"
 #define INI_SECTION_FUEL_RIGHT_AUX_QUANTITY "FUEL_RIGHT_AUX_QUANTITY"
+#define INI_SECTION_FUEL_TRIM_QUANTITY "FUEL_TRIM_QUANTITY"
 
 /**
  * @class FuelConfiguration_A339X
@@ -29,6 +30,11 @@ class FuelConfiguration_A339X {
   static constexpr double fuelRightDefault    = fuelLeftDefault;
   static constexpr double fuelLeftAuxDefault  = 0;
   static constexpr double fuelRightAuxDefault = fuelLeftAuxDefault;
+  static constexpr double fuelTrimDefault     = 0;
+
+  // Capacities from flight_model.cfg in gallons
+  static constexpr double centerCapacity = 10979.0;
+  static constexpr double trimCapacity   = 1646.0;
 
   // Actual fuel tank quantities in gallons
   double fuelCenter   = fuelCenterDefault;
@@ -36,6 +42,7 @@ class FuelConfiguration_A339X {
   double fuelRight    = fuelRightDefault;
   double fuelLeftAux  = fuelLeftAuxDefault;
   double fuelRightAux = fuelRightAuxDefault;
+  double fuelTrim     = fuelTrimDefault;
 
   std::string configFilename{"A339X-default-fuel-config.ini"};
 
@@ -88,12 +95,14 @@ class FuelConfiguration_A339X {
   double getFuelRight() const { return fuelRight; }
   double getFuelLeftAux() const { return fuelLeftAux; }
   double getFuelRightAux() const { return fuelRightAux; }
+  double getFuelTrim() const { return fuelTrim; }
 
   void setFuelCenter(double fuelCenter) { this->fuelCenter = fuelCenter; }
   void setFuelLeft(double fuelLeft) { this->fuelLeft = fuelLeft; }
   void setFuelRight(double fuelRight) { this->fuelRight = fuelRight; }
   void setFuelLeftAux(double fuelLeftAux) { this->fuelLeftAux = fuelLeftAux; }
   void setFuelRightAux(double fuelRightAux) { this->fuelRightAux = fuelRightAux; }
+  void setFuelTrim(double fuelTrim) { this->fuelTrim = fuelTrim; }
 };
 
 #endif  // FLYBYWIRE_AIRCRAFT_FUELCONFIGURATION_A339X_H
