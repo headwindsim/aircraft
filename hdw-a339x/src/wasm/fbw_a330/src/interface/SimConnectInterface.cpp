@@ -1,8 +1,14 @@
 #include "SimConnectInterface.h"
+#include "../FastForwardLevel.h"
 #include <cmath>
 #include <iostream>
 #include <map>
 #include <vector>
+
+namespace {
+constexpr SIMCONNECT_DATA_DEFINITION_ID FAST_FORWARD_POSITION = 10;
+constexpr SIMCONNECT_DATA_DEFINITION_ID FAST_FORWARD_STEP = 11;
+}
 
 // remove when aileron events can be processed via SimConnect
 bool SimConnectInterface::loggingFlightControlsEnabled = false;
@@ -494,6 +500,15 @@ bool SimConnectInterface::prepareSimOutputSimConnectDataDefinitions() {
 
   result &= addDataDefinition(hSimConnect, 8, SIMCONNECT_DATATYPE_INT64, "KOHLSMAN SETTING STD:1", "BOOL");
   result &= addDataDefinition(hSimConnect, 9, SIMCONNECT_DATATYPE_INT64, "KOHLSMAN SETTING STD:2", "BOOL");
+
+  // Avoid INITPOSITION (MSFS 2024 can interpret AIRSPEED_KEEP as a literal speed).
+  result &= addDataDefinition(hSimConnect, FAST_FORWARD_POSITION, SIMCONNECT_DATATYPE_FLOAT64, "PLANE LATITUDE", "DEGREES");
+  result &= addDataDefinition(hSimConnect, FAST_FORWARD_POSITION, SIMCONNECT_DATATYPE_FLOAT64, "PLANE LONGITUDE", "DEGREES");
+  result &= addDataDefinition(hSimConnect, FAST_FORWARD_POSITION, SIMCONNECT_DATATYPE_FLOAT64, "PLANE HEADING DEGREES TRUE", "DEGREES");
+  result &= addDataDefinition(hSimConnect, FAST_FORWARD_STEP, SIMCONNECT_DATATYPE_FLOAT64, "PLANE LATITUDE", "DEGREES");
+  result &= addDataDefinition(hSimConnect, FAST_FORWARD_STEP, SIMCONNECT_DATATYPE_FLOAT64, "PLANE LONGITUDE", "DEGREES");
+  result &= addDataDefinition(hSimConnect, FAST_FORWARD_STEP, SIMCONNECT_DATATYPE_FLOAT64, "PLANE HEADING DEGREES TRUE", "DEGREES");
+  result &= addDataDefinition(hSimConnect, FAST_FORWARD_STEP, SIMCONNECT_DATATYPE_FLOAT64, "PLANE ALTITUDE", "FEET");
 
   return result;
 }
@@ -1057,6 +1072,40 @@ bool SimConnectInterface::readData() {
   SIMCONNECT_RECV* pData;
   while (SUCCEEDED(SimConnect_GetNextDispatch(hSimConnect, &pData, &cbData))) {
     simConnectProcessDispatchMessage(pData, &cbData);
+  }
+
+  static LocalVariable request("A339X_FAST_FORWARD_POSITION_REQUEST");
+  const double command = request.get();
+  if (command == 1 || command == 3) {
+    static LocalVariable latitude("A339X_FAST_FORWARD_LATITUDE");
+    static LocalVariable longitude("A339X_FAST_FORWARD_LONGITUDE");
+    static LocalVariable altitude("A339X_FAST_FORWARD_ALTITUDE");
+    static LocalVariable pitch("A339X_FAST_FORWARD_PITCH");
+    static LocalVariable heading("A339X_FAST_FORWARD_HEADING");
+    double position[] = {latitude.get(true), longitude.get(true), heading.get(true)};
+    const double height = altitude.get(true);
+    const bool valid = std::abs(position[0]) <= 90 && std::abs(position[1]) <= 180 &&
+                       height > 10000 && height < 45000 && std::abs(pitch.get(true)) < 15 &&
+                       position[2] >= 0 && position[2] < 360 && !simData.slew_on && simData.simulation_rate == 1;
+    if (command == 3) {
+      // Move the entire position together. Preserve velocity, attitude, clock and live A/THR.
+      // The FCU takes a pressure level while SimConnect writes geometric feet.
+      static LocalVariable level("A339X_FAST_FORWARD_LEVEL_FT");
+      const double target = level.get(true);
+      double stepped[] = {position[0], position[1], position[2], height};
+      const bool validStep = valid && target > simData.H_ind_ft + 150 && target <= 41000 &&
+                             std::fmod(target, 100.0) == 0 && std::abs(simData.H_dot_fpm) < 250 &&
+                             std::abs(height - simData.altitude_m / 0.3048 - (target - simData.H_ind_ft)) < 100;
+      if (validStep && sendData(FAST_FORWARD_STEP, sizeof(stepped), stepped)) {
+        FastForwardLevel::issued(simData.simulationTime, simData.H_ind_ft, target);
+        simInputAutopilot.ALT_set = static_cast<long>(target);
+        request.set(2);
+      } else {
+        request.set(-1);
+      }
+    } else {
+      request.set(valid && sendData(FAST_FORWARD_POSITION, sizeof(position), position) ? 2 : -1);
+    }
   }
 
   // success

@@ -1,5 +1,6 @@
 #ifndef FmgcOuterLoops_h_
 #define FmgcOuterLoops_h_
+#include "../FastForwardLevel.h"
 #include "rtwtypes.h"
 #include "FmgcOuterLoops_types.h"
 #include <cstring>
@@ -968,6 +969,7 @@ class FmgcOuterLoops final
   ~FmgcOuterLoops();
  private:
   BlockIO_FmgcOuterLoops_T FmgcOuterLoops_B;
+  FastForwardLevel::Receiver fastForwardLevel;
   D_Work_FmgcOuterLoops_T FmgcOuterLoops_DWork;
   static Parameters_FmgcOuterLoops_T FmgcOuterLoops_rtP;
   static void FmgcOuterLoops_MATLABFunction(real_T rtu_tau, real_T rtu_zeta, real_T *rty_k2, real_T *rty_k1);

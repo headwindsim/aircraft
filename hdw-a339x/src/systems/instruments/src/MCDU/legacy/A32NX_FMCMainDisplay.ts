@@ -99,7 +99,10 @@ import { SegmentClass } from '@fmgc/flightplanning/segments/SegmentClass';
 import { bearingTo } from 'msfs-geo';
 import { WindUtils } from '@fmgc/guidance/vnav/wind/WindUtils';
 
+import { FastForward } from './FastForward';
+
 export abstract class FMCMainDisplay implements FmsDataInterface, FmsDisplayInterface, Fmgc {
+  private fastForward?: FastForward;
   private static DEBUG_INSTANCE: FMCMainDisplay;
 
   /** Naughty hack. We assume that we're always subclassed by A320_Neo_CDU_MainDisplay. */
@@ -412,6 +415,7 @@ export abstract class FMCMainDisplay implements FmsDataInterface, FmsDisplayInte
     initComponents(this.bus, this.navigation, this.guidanceController, this.flightPlanService);
 
     this.guidanceController.init();
+    this.fastForward = new FastForward(this, this.bus);
     this.efisSymbolsLeft.init();
     this.efisSymbolsRight.init();
     this.navigation.init();
@@ -674,7 +678,8 @@ export abstract class FMCMainDisplay implements FmsDataInterface, FmsDisplayInte
       }
     }
 
-    if (this.guidanceController) {
+    this.fastForward?.sampleCruiseFuel();
+    if (this.guidanceController && !this.fastForward?.transferringLeg) {
       this.guidanceController.update(deltaTime);
     }
 
