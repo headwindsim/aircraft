@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0
 import React, { FC } from 'react';
 import { useSimVar, Units, AirframeType } from '@flybywiresim/fbw-sdk-react';
+import { maxZfwForTow, WV920 } from '../../Performance/Wv920';
 import { IconPlane } from '@tabler/icons';
 import { Box, LightningFill, PeopleFill, Rulers, Speedometer2 } from 'react-bootstrap-icons';
 import { t, A320NoseOutline, A330NoseOutline, SU95NoseOutline, useAppSelector, getMaxPax } from '@flybywiresim/flypad';
@@ -17,7 +18,7 @@ const InformationEntry: FC<InformationEntryProps> = ({ children, title, info }) 
       {children}
       <p className="whitespace-nowrap">{title}</p>
     </div>
-    <p className="font-bold">{info}</p>
+    <p className="whitespace-nowrap font-bold">{info}</p>
   </div>
 );
 
@@ -44,10 +45,18 @@ export const OverviewPage = () => {
 
   const airframeInfo = useAppSelector((state) => state.config.airframeInfo);
 
+  const wv920 = airframeInfo.weightVariant === 'WV920';
+  const mass = (kg: number) => getConvertedInfo(kg, 'weight');
+  const range = (low: number, high: number) => mass(low).split(' ')[0] + '–' + mass(high);
+
   return (
     <div className="mr-3 h-content-section-reduced w-min overflow-hidden rounded-lg border-2 border-theme-accent p-6">
-      <h1 className="font-bold">{airframeInfo.name}</h1>
+      <h1 className="font-bold">
+        {airframeInfo.name}
+        {wv920 && ' · WV920'}
+      </h1>
       <p>{airline}</p>
+      {wv920 && <p className="text-sm">MZFW falls 1 kg per kg of TOW above {mass(WV920.sum - WV920.zfw)}.</p>}
 
       <div className="mt-6 flex items-center justify-center">
         {/* TODO: Make this SVG configurable */}
@@ -58,14 +67,13 @@ export const OverviewPage = () => {
               return <A330NoseOutline className="flip-horizontal -ml-96 mr-32 h-64 text-theme-text" />;
             case AirframeType.SU100_95:
               return <SU95NoseOutline className="flip-horizontal -ml-96 mr-32 h-64 text-theme-text" />;
-            case AirframeType.A320:
             default:
               return <A320NoseOutline className="flip-horizontal -ml-96 mr-32 h-64 text-theme-text" />;
           }
         })()}
       </div>
 
-      <div className="mt-8 flex flex-row space-x-16">
+      <div className="mt-8 flex flex-row space-x-10">
         <div className="flex flex-col space-y-8">
           <InformationEntry
             title={t('Dispatch.Overview.Model')}
@@ -76,7 +84,7 @@ export const OverviewPage = () => {
 
           <InformationEntry
             title={t('Dispatch.Overview.MZFW')}
-            info={getConvertedInfo(airframeInfo.designLimits.weights.maxZfw, 'weight')}
+            info={wv920 ? range(maxZfwForTow(WV920.tow), WV920.zfw) : mass(airframeInfo.designLimits.weights.maxZfw)}
           >
             <Box size={23} />
           </InformationEntry>
@@ -96,6 +104,11 @@ export const OverviewPage = () => {
           >
             <Box size={23} />
           </InformationEntry>
+          {wv920 && (
+            <InformationEntry title="MLW" info={mass(WV920.landing)}>
+              <Box size={23} />
+            </InformationEntry>
+          )}
         </div>
         <div className="flex flex-col space-y-8">
           <InformationEntry
@@ -106,11 +119,16 @@ export const OverviewPage = () => {
           </InformationEntry>
 
           <InformationEntry
-            title={t('Dispatch.Overview.MaximumCargo')}
+            title={wv920 ? 'Hold incl. bags' : t('Dispatch.Overview.MaximumCargo')}
             info={getConvertedInfo(airframeInfo.designLimits.weights.maxCargo, 'weight')}
           >
             <Box size={23} />
           </InformationEntry>
+          {wv920 && (
+            <InformationEntry title="Max ramp" info={mass(WV920.ramp)}>
+              <Box size={23} />
+            </InformationEntry>
+          )}
         </div>
         <div className="flex flex-col space-y-8">
           <InformationEntry title={t('Dispatch.Overview.MMO')} info={airframeInfo.designLimits.endurance.mmo}>
@@ -119,7 +137,7 @@ export const OverviewPage = () => {
 
           <InformationEntry
             title={t('Dispatch.Overview.MaximumFuelCapacity')}
-            info={getConvertedInfo(airframeInfo.designLimits.weights.maxFuel, 'volume')}
+            info={getConvertedInfo(airframeInfo.designLimits.weights.maxFuel, wv920 ? 'weight' : 'volume')}
           >
             <Box size={23} />
           </InformationEntry>

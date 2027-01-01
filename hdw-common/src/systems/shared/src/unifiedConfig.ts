@@ -10,6 +10,7 @@ export interface AirframeInfo {
   developer: string;
   name: string;
   variant: string;
+  weightVariant?: string;
   icao: string;
   engines: string;
   designLimits: AirframeDesignLimits;

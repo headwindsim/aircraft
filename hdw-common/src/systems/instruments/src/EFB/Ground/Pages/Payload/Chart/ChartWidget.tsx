@@ -12,6 +12,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { CanvasConst } from './Constants';
 
 interface ChartWidgetProps {
+  useWeightGrid?: boolean;
   width: number;
   height: number;
   envelope: AirframePerformanceEnvelope;
@@ -25,6 +26,7 @@ interface ChartWidgetProps {
 }
 
 export const ChartWidget: React.FC<ChartWidgetProps> = ({
+  useWeightGrid = false,
   width,
   height,
   envelope,
@@ -72,6 +74,10 @@ export const ChartWidget: React.FC<ChartWidgetProps> = ({
     return [base, primary, secondary, alt];
   };
 
+  // The A339X uses eight intervals. Keep each label on the same line as the plotted mass.
+  const weightToY = (weight: number) =>
+    ((limits.weight.max - weight) * height) / (limits.weight.lines * limits.weight.scale);
+
   const draw = () => {
     if (!ctx) return;
 
@@ -85,7 +91,6 @@ export const ChartWidget: React.FC<ChartWidgetProps> = ({
     const xStep = width / limits.cg.lines;
     const shiftX = width / 18;
 
-    const weightToY = (weight: number) => ((limits.weight.max - weight) * yStep) / limits.weight.scale;
     const cgToX = (cg: number) => (cg - limits.cg.min) * xStep;
     const cgWeightToXY = (cg: number, weight: number): [number, number] => {
       const xStart = cgToX(cg);
@@ -286,13 +291,16 @@ export const ChartWidget: React.FC<ChartWidgetProps> = ({
     setCgRows(cg);
     const wg: Object[] = [];
     for (let i = 0; i < limits.weight.values.length; i++) {
+      const y = useWeightGrid
+        ? weightToY(limits.weight.values[i] * 1000)
+        : height * (CanvasConst.weightAxis.yOffset + i * CanvasConst.weightAxis.ySpacing);
       const newRow = {
-        transform: `translateX(${CanvasConst.weightAxis.x * width}px) translateY(${height * (CanvasConst.weightAxis.yOffset + i * CanvasConst.weightAxis.ySpacing)}px)`,
+        transform: `translateX(${CanvasConst.weightAxis.x * width}px) translateY(${y}px) ${useWeightGrid ? 'translateY(-50%)' : ''}`,
       };
       wg.push(newRow);
     }
     setWeightRows(wg);
-  }, []);
+  }, [width, height, limits, useWeightGrid]);
 
   const cgAxis = cgRows.map((cgRow, i) => (
     // eslint-disable-next-line react/no-array-index-key
