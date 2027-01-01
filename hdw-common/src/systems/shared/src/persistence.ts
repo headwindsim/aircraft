@@ -18,6 +18,7 @@ export interface NXDataStoreSettings {
   /** SayIntentions.AI also provides TAFs, which FBW does not use. */
   CONFIG_TAF_SRC: ConfigTafSource | ConfigWeatherMap.SAI;
   CONFIG_AUTO_SIM_ROUTE_LOAD: boolean;
+  CONFIG_EXT_PWR_ALWAYS_AVAILABLE: boolean;
   CONFIG_USING_METRIC_UNIT: boolean;
   EFB_UI_THEME: 'orange' | 'blue' | 'dark' | 'light';
 }
@@ -35,6 +36,7 @@ export class NXDataStore {
     CONFIG_ATIS_SRC: ConfigWeatherMap.FAA,
     CONFIG_TAF_SRC: ConfigWeatherMap.MSFS,
     CONFIG_AUTO_SIM_ROUTE_LOAD: false,
+    CONFIG_EXT_PWR_ALWAYS_AVAILABLE: false,
     CONFIG_USING_METRIC_UNIT: true,
     EFB_UI_THEME: 'orange',
   };
