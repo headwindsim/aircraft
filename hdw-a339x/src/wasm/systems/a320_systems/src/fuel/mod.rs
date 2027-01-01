@@ -50,30 +50,32 @@ pub struct A320Fuel {
     fuel_system: FuelSystem<5, 5>,
 }
 impl A320Fuel {
+    // The center tank also has the fuel of the trim tank. The longitudinal positions are chosen so that the total fuel has
+    // its real center of gravity. They have to be the same as in flight_model.cfg of the A339X and the A338X.
     pub const A320_FUEL: [FuelInfo<'static>; 5] = [
         FuelInfo {
             fuel_tank_id: "FUEL TANK CENTER QUANTITY",
-            position: (-20.3, 0., 4.),
+            position: (-23.6, 0., 4.),
             total_capacity_gallons: 12625.,
         },
         FuelInfo {
             fuel_tank_id: "FUEL TANK LEFT MAIN QUANTITY",
-            position: (-25.5, -33.8, 1.3),
+            position: (-28.9, -33.8, 1.3),
             total_capacity_gallons: 11095.,
         },
         FuelInfo {
             fuel_tank_id: "FUEL TANK LEFT AUX QUANTITY",
-            position: (-41.0, -70.0, 6.1),
+            position: (-45.7, -70.0, 6.1),
             total_capacity_gallons: 964.,
         },
         FuelInfo {
             fuel_tank_id: "FUEL TANK RIGHT MAIN QUANTITY",
-            position: (-25.5, 33.8, 1.3),
+            position: (-28.9, 33.8, 1.3),
             total_capacity_gallons: 11095.,
         },
         FuelInfo {
             fuel_tank_id: "FUEL TANK RIGHT AUX QUANTITY",
-            position: (-41.0, 70.0, 6.1),
+            position: (-45.7, 70.0, 6.1),
             total_capacity_gallons: 964.,
         },
     ];

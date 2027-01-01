@@ -78,6 +78,11 @@ one file, which must always agree:
 
 `AirframeLimits.ts` also has the empty weight, as the lowest zero fuel weight the MCDU accepts.
 
+The positions of the fuel tanks are the same in both aircraft. They are in the `flight_model.cfg` of each aircraft and in
+`hdw-a339x/src/wasm/systems/a320_systems/src/fuel/mod.rs`, which the A338X uses as well. They are not the real places of the
+tanks: the simulator has no trim tank and a tank cannot move its center of gravity with the fuel quantity. The positions are
+chosen so that the total fuel has its real center of gravity, within about 1.5 % MAC on average.
+
 These values are estimates, because no public source has them:
 
 - Empty weight 126 t. The weight of OY-GKN is not public, the Airbus reference value is 130.5 t.
@@ -89,6 +94,5 @@ These values are estimates, because no public source has them:
 
 These parts need their own values before this is a real A330-800:
 
-- `flight_model.cfg`: aerodynamic coefficients, area of the vertical stabilizer, roll and yaw inertia, contact points and
-  the positions of the fuel tanks
+- `flight_model.cfg`: aerodynamic coefficients, area of the vertical stabilizer, roll and yaw inertia, contact points
 - Speeds and performance tables
