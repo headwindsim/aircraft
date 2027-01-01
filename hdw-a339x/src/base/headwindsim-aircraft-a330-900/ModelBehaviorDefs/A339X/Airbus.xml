@@ -111,6 +111,56 @@
 
     <!---->
 
+    <!-- A single mouse rectangle owns each radar knob in both interaction modes.
+         Lock and LeftSingle can describe the same press. Commit a click on release
+         only if no wheel or drag detent has already been applied. -->
+    <Template Name="HDW_WXR_Knob">
+        <DefaultTemplateParameters>
+            <ANIM_NAME>#NODE_ID#</ANIM_NAME>
+            <ANIM_LENGTH>100</ANIM_LENGTH>
+            <ANIM_LAG>100</ANIM_LAG>
+            <ANIM_WRAP>False</ANIM_WRAP>
+            <ANIMREF_ID>0</ANIMREF_ID>
+            <LEFTARROW>TurnLeft</LEFTARROW>
+            <RIGHTARROW>TurnRight</RIGHTARROW>
+            <AXIS>X</AXIS>
+        </DefaultTemplateParameters>
+
+        <UseTemplate Name="ASOBO_GT_Anim_Code"/>
+        <UseTemplate Name="ASOBO_GT_MouseRect">
+            <MOUSEFLAGS>LeftAll+WheelUp+WheelDown+Lock+Unlock</MOUSEFLAGS>
+            <CALLBACKCODE>
+                (M:Event) 'WheelUp' scmi 0 == (M:Event) 'WheelDown' scmi 0 == or if{
+                    0 (&gt;O:ClickPending)
+                    (M:Event) 'WheelUp' scmi 0 == if{ 1 } els{ -1 }
+                } els{
+                    (M:Event) 'LeftSingle' scmi 0 == (M:Event) 'Lock' scmi 0 == or if{
+                        (O:Tracking) ! if{
+                            (M:RelativeX) (&gt;O:LastX)
+                            (M:RelativeX) 0 &lt; if{ -1 } els{ 1 } (&gt;O:ClickPending)
+                            1 (&gt;O:Tracking)
+                        }
+                        quit
+                    }
+                    (M:Event) 'LeftDrag' scmi 0 == (O:Tracking) and if{
+                        (M:RelativeX) (O:LastX) - #DRAG_STEP# / int sp0
+                        l0 0 == if{ quit }
+                        (O:LastX) l0 #DRAG_STEP# * + (&gt;O:LastX)
+                        0 (&gt;O:ClickPending)
+                        l0
+                    } els{
+                        (M:Event) 'LeftRelease' scmi 0 == (M:Event) 'Unlock' scmi 0 == or ! if{ quit }
+                        0 (&gt;O:Tracking)
+                        (O:ClickPending) 0 == if{ quit }
+                        (O:ClickPending)
+                        0 (&gt;O:ClickPending)
+                    }
+                }
+                #STEP# * (L:#SETTING#, number) + #MINIMUM# max #MAXIMUM# min (&gt;L:#SETTING#, number)
+            </CALLBACKCODE>
+        </UseTemplate>
+    </Template>
+
     <Template Name="FBW_AIRBUS_WeatherRadar_Mode_Template">
         <DefaultTemplateParameters>
             <NODE_ID>AIRBUS_Knob_WeatherRader_Mode</NODE_ID>
