@@ -11,23 +11,26 @@
 	</LODS>
 
 
-	<NodeAnimation type="WingFlex">
-		<Node>WING_BONE_01_LEFT</Node> <!-- the left wing bone closest to the center -->
-		<Node>WING_BONE_02_LEFT</Node> <!-- in between -->
-		<Node>WING_BONE_03_LEFT</Node> <!-- in between -->
-		<Node>WING_BONE_04_LEFT</Node> <!-- in between -->
-		<Node>WING_BONE_01_RIGHT</Node> <!-- the right wing bone closest to the center -->
-		<Node>WING_BONE_02_RIGHT</Node> <!-- in between -->
-		<Node>WING_BONE_03_RIGHT</Node> <!-- in between -->
-		<Node>WING_BONE_04_RIGHT</Node> <!-- in between -->
-		<Node>Engine_PIVOT_1_LEFT</Node> <!-- the left wing engine pivot node closest to the center -->
-		<Node>Engine_PIVOT_1_RIGHT</Node> <!-- the right wing engine pivot node closest to the center -->
-	</NodeAnimation>
+	<!-- WING FLEX: the old 12-node WingFlex list is replaced by the animations WingFlex_Left / WingFlex_Right, see Component WING_FLEX below. Never use both. -->
 	<Behaviors>
 		<Include ModelBehaviorFile="A339X\Exterior\A32NX_Exterior_Includes.xml"/>
 		<Include ModelBehaviorFile="Asobo\Exterior.xml"/>
 		<Include ModelBehaviorFile="Asobo\Generic\FX.xml"/>
 		<Include Path="A339X\generated\A32NX_Exterior.xml"/>
+		<!-- WING FLEX: 10 bones per wing, engines hang on the wing. Animation: 0 = fully down, 50 = straight, 100 = fully up.
+		     The 1.0 is the strength: smaller = less movement, larger = more movement. Use the same number on both sides. -->
+		<Component ID="WING_FLEX">
+			<UseTemplate Name="ASOBO_GT_Anim">
+				<ANIM_NAME>WingFlex_Left</ANIM_NAME>
+				<ANIM_CODE>(A:WING FLEX PCT:1, percent) 1.0 * 2 / 50 + 0 max 100 min</ANIM_CODE>
+				<ANIM_LENGTH>100</ANIM_LENGTH>
+			</UseTemplate>
+			<UseTemplate Name="ASOBO_GT_Anim">
+				<ANIM_NAME>WingFlex_Right</ANIM_NAME>
+				<ANIM_CODE>(A:WING FLEX PCT:2, percent) 1.0 * 2 / 50 + 0 max 100 min</ANIM_CODE>
+				<ANIM_LENGTH>100</ANIM_LENGTH>
+			</UseTemplate>
+		</Component>
 		<Component ID="LIGHTING">
 			<UseTemplate Name="ASOBO_LIGHTING_Exterior_Retractable_Light_Template">
 				<LIGHT_TYPE>LANDING</LIGHT_TYPE>
@@ -203,22 +206,22 @@
 		<Component ID="INTERACTIVE_POINTS">
 			<UseTemplate Name="ASOBO_DOOR_InteractivePoint_Template">
 				<ID>0</ID>
-				<ANIM_NAME>door_passenger</ANIM_NAME>
+				<ANIM_NAME>door_mid_left</ANIM_NAME>
 				<!-- MID LEFT -->
 			</UseTemplate>
 			<UseTemplate Name="ASOBO_DOOR_InteractivePoint_Template">
 				<ID>1</ID>
-				<ANIM_NAME>door_rear</ANIM_NAME>
+				<ANIM_NAME>door_front_right</ANIM_NAME>
 				<!-- FWD RIGHT -->
 			</UseTemplate>
 			<UseTemplate Name="ASOBO_DOOR_InteractivePoint_Template">
 				<ID>2</ID>
-				<ANIM_NAME>door_rear2</ANIM_NAME>
+				<ANIM_NAME>door_rear_left</ANIM_NAME>
 				<!-- AFT LEFT -->
 			</UseTemplate>
 			<UseTemplate Name="ASOBO_DOOR_InteractivePoint_Template">
 				<ID>3</ID>
-				<ANIM_NAME>door_rear3</ANIM_NAME>
+				<ANIM_NAME>door_mid_right</ANIM_NAME>
 				<!-- MID RIGHT -->
 			</UseTemplate>
 			<UseTemplate Name="ASOBO_DOOR_InteractivePoint_Template">
@@ -233,6 +236,17 @@
 			<UseTemplate Name="ASOBO_FuelHose_InteractivePoint_Template">
 				<ID>11</ID>
 				<NODE_ID>GROUND_FUELPIPE</NODE_ID>
+			</UseTemplate>
+			<!-- IDs 14 and 15 need interactive_point.14 and interactive_point.15 in flight_model.cfg -->
+			<UseTemplate Name="ASOBO_DOOR_InteractivePoint_Template">
+				<ID>14</ID>
+				<ANIM_NAME>door_front_left</ANIM_NAME>
+				<!-- FWD LEFT -->
+			</UseTemplate>
+			<UseTemplate Name="ASOBO_DOOR_InteractivePoint_Template">
+				<ID>15</ID>
+				<ANIM_NAME>door_rear_right</ANIM_NAME>
+				<!-- AFT RIGHT -->
 			</UseTemplate>
 		</Component>
 		<Component ID="LANDING_FX">

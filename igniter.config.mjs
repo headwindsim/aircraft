@@ -108,15 +108,10 @@ async function getAircraftTasks({
               `${src}/behavior`,
               `${out}/ModelBehaviorDefs/${id}/generated`,
             ]),
-            new ExecTask('extras-host', `${npmRun}:extras-host`, [
-              `${src}/systems/extras-host`,
-              `${instruments}/ExtrasHost`,
-              'build-common/src/systems/shared/src/extras',
-            ]),
+            // Both bundles contain code from many shared folders, so they are rebuilt after any change in the sources (see scripts/build.sh).
+            new ExecTask('extras-host', `${npmRun}:extras-host`, [`${src}/systems.sha1`, `${instruments}/ExtrasHost`]),
             new ExecTask('systems-host', `${npmRun}:systems-host`, [
-              `${src}/systems/systems-host`,
-              `${src}/systems/shared/src`,
-              'build-common/src/systems/datalink',
+              `${src}/systems.sha1`,
               `${instruments}/SystemsHost`,
             ]),
             new TaskOfTasks('instruments', getInstrumentsIgniterTasks(), true),
