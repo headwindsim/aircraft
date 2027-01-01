@@ -1,0 +1,84 @@
+// Copyright (c) 2024 FlyByWire Simulations
+// SPDX-License-Identifier: GPL-3.0
+// =======================================================================================
+// This is the base airframe configuration file for A330-841
+// Any keys prefixed by underscore (_) should be considered read-only and not overwritable.
+//
+// NOTE: * This is currently a WIP * ! The override functionality has not been completed yet !
+//
+// ****** ! WARNING TO LIVERY MAKERS: DO NOT OVERRIDE THIS FILE ! **********
+// ****** ! WARNING TO LIVERY MAKERS: DO NOT OVERRIDE THIS FILE ! **********
+// ****** ! WARNING TO LIVERY MAKERS: DO NOT OVERRIDE THIS FILE ! **********
+// ****** ! WARNING TO LIVERY MAKERS: DO NOT OVERRIDE THIS FILE ! **********
+//
+// Please follow the instructions in the documentation to create a new configuration file!
+// =======================================================================================
+// Last updated: 1 January 2027
+//
+// Weights and dimensions: Airbus A330 Aircraft Characteristics (Dec 2025), A330-800 WV820.
+// Not known for the A330-800 and therefore still those of the A330-900: minZfw (empty weight), maxCargo (has to match
+// cabin.json5) and the CG limits of the envelopes, which are only cut off at the lower A330-800 weights.
+{
+    "configMajorVersion": 0,
+    "configMinorVersion": 1,
+    "_variant": "A330-841",
+    "_icao": "A338",
+    "_name": "Airbus A330-800neo",
+    "_engines": "RR TRENT 7000",
+    "_developer": "Headwind Simulations",
+    "msnReference": "MSN XXXX",
+    "weightVariant": "WV820",
+    "designLimits": {
+        "weights": {
+            "maxGw": 251000,     // kg
+            "maxZfw": 176000,    // kg
+            "minZfw": 127000,    // kg
+            "maxGwCg": 41,      // %CG MAC
+            "maxZfwCg": 41,     // %CG MAC
+            "maxCargo": 44836,   // kg
+            "maxFuel": 111665,   // kg
+        },
+        "endurance": {
+            "range": 8150,   // nm
+            "mmo": "0.86",        // mach
+        },
+        "performanceEnvelope": {
+            "mlw": [
+                [ 15, 127000 ],
+                [ 15, 186000 ],
+                [ 40.36, 186000 ],
+                [ 41, 173000 ],
+                [ 41, 127000 ],
+                [ 15, 127000 ]
+            ],
+            "mzfw": [
+                [ 15, 176000 ],
+                [ 40.5, 176000 ]
+            ],
+            "mtow": [
+                [ 15, 127000 ],
+                [ 15, 210000 ],
+                [ 20.61, 251000 ],
+                [ 33.00, 251000 ],
+                [ 38.60, 233000 ],
+                [ 39.90, 197200 ],
+                [ 32.45, 127000 ],
+                [ 15, 127000 ]
+            ],
+            "flight": [
+                [ 14, 127000 ],
+                [ 14, 210000 ],
+                [ 19.61, 251000 ],
+                [ 34.00, 251000 ],
+                [ 39.60, 233000 ],
+                [ 42, 173000 ],
+                [ 42, 127000 ],
+                [ 14, 127000 ]
+            ]
+        }
+    },
+    "_dimensions": {
+        "aircraftWheelBase": 22.18,
+        "aircraftLengthMeter": 58.82
+    }
+}

@@ -14,6 +14,9 @@ case "$1" in
   --a339x)
     AIRCRAFT_FLAG="A339X"
     ;;
+  --a338x)
+    AIRCRAFT_FLAG="A338X"
+    ;;
   --a333x)
     AIRCRAFT_FLAG="A333X"
     ;;
@@ -21,7 +24,7 @@ case "$1" in
     AIRCRAFT_FLAG="SU95X"
     ;;
   *)
-    echo "Usage: $0 [--a380x | --a32nx | --a333x | --a339x | --su95x]"
+    echo "Usage: $0 [--a380x | --a32nx | --a333x | --a339x | --a338x | --su95x]"
     exit 1
     ;;
 esac

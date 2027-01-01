@@ -39,6 +39,7 @@ done
 # The root CMakeLists.txt sets which aircraft is built, scripts/build.sh switches it.
 WASM_OUT_DIRS=(
   "../build-a339x/out/headwindsim-aircraft-a330-900/SimObjects/Airplanes/Headwind_A330neo/panel"
+  "../build-a338x/out/headwindsim-aircraft-a330-800/SimObjects/Airplanes/Headwind_A330_800/panel"
   "../build-a333x/out/headwindsim-aircraft-a330-300/SimObjects/Airplanes/Headwind_A330_300/panel"
   "../build-su95x/out/headwindsim-aircraft-su100-95/SimObjects/Airplanes/Headwind_SU95/panel"
 )

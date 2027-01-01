@@ -209,6 +209,8 @@ export const PushbackMap = () => {
         return '/Pages/VCockpit/Instruments/Airliners/Headwind_SU95X/EFB/';
       case AirframeType.A330_343:
         return '/Pages/VCockpit/Instruments/Airliners/Headwind_A333X/EFB/';
+      case AirframeType.A330_841:
+        return '/Pages/VCockpit/Instruments/Airliners/Headwind_A338X/EFB/';
       case AirframeType.A330_941:
       default:
         return '/Pages/VCockpit/Instruments/Airliners/Headwind_A339X/EFB/';

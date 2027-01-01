@@ -54,6 +54,7 @@ export const OverviewPage = () => {
 
         {(() => {
           switch (airframeInfo.variant) {
+            case AirframeType.A330_841:
             case AirframeType.A330_941:
               return <A330NoseOutline className="flip-horizontal -ml-96 mr-32 h-64 text-theme-text" />;
             case AirframeType.SU100_95:

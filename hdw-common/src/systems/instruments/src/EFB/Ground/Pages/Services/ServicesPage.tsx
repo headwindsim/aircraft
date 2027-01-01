@@ -17,6 +17,7 @@ export const ServicesPage = () => {
     case AirframeType.SU100_95:
       return <SU95Services />;
     case AirframeType.A330_343:
+    case AirframeType.A330_841:
     case AirframeType.A330_941:
     default:
       return <A330Services />;

@@ -1,0 +1,57 @@
+[
+  {
+    "gltf": [
+      "./a338-interior/A338_NEO_INTERIOR_LOD00.gltf",
+      "./a338-interior/A338_NEO_INTERIOR_LOD01.gltf"
+    ],
+    "bin": [
+      "./a338-interior/A338_NEO_INTERIOR_LOD00.bin",
+      "./a338-interior/A338_NEO_INTERIOR_LOD01.bin"
+    ],
+    "output": {
+      "gltf": [
+        "../../../build-a338x/out/headwindsim-aircraft-a330-800/SimObjects/Airplanes/Headwind_A330_800/model/A338_NEO_INTERIOR_LOD00.gltf",
+        "../../../build-a338x/out/headwindsim-aircraft-a330-800/SimObjects/Airplanes/Headwind_A330_800/model/A338_NEO_INTERIOR_LOD01.gltf"
+      ],
+      "bin": [
+        "../../../build-a338x/out/headwindsim-aircraft-a330-800/SimObjects/Airplanes/Headwind_A330_800/model/A338_NEO_INTERIOR_LOD00.bin",
+        "../../../build-a338x/out/headwindsim-aircraft-a330-800/SimObjects/Airplanes/Headwind_A330_800/model/A338_NEO_INTERIOR_LOD01.bin"
+      ]
+    },
+    "additions": [],
+    "modifications": [],
+    "splitAnimations": []
+  },
+  {
+    "gltf": [
+      "./a338-exterior/A338NEO_LOD00.gltf",
+      "./a338-exterior/A338NEO_LOD01.gltf",
+      "./a338-exterior/A338NEO_LOD02.gltf",
+      "./a338-exterior/A338NEO_LOD03.gltf"
+    ],
+    "bin": [
+      "./a338-exterior/A338NEO_LOD00.bin",
+      "./a338-exterior/A338NEO_LOD01.bin",
+      "./a338-exterior/A338NEO_LOD02.bin",
+      "./a338-exterior/A338NEO_LOD03.bin"
+    ],
+    "output": {
+      "gltf": [
+        "../../../build-a338x/out/headwindsim-aircraft-a330-800/SimObjects/Airplanes/Headwind_A330_800/model/A338NEO_LOD00.gltf",
+        "../../../build-a338x/out/headwindsim-aircraft-a330-800/SimObjects/Airplanes/Headwind_A330_800/model/A338NEO_LOD01.gltf",
+        "../../../build-a338x/out/headwindsim-aircraft-a330-800/SimObjects/Airplanes/Headwind_A330_800/model/A338NEO_LOD02.gltf",
+        "../../../build-a338x/out/headwindsim-aircraft-a330-800/SimObjects/Airplanes/Headwind_A330_800/model/A338NEO_LOD03.gltf"
+      ],
+      "bin": [
+        "../../../build-a338x/out/headwindsim-aircraft-a330-800/SimObjects/Airplanes/Headwind_A330_800/model/A338NEO_LOD00.bin",
+        "../../../build-a338x/out/headwindsim-aircraft-a330-800/SimObjects/Airplanes/Headwind_A330_800/model/A338NEO_LOD01.bin",
+        "../../../build-a338x/out/headwindsim-aircraft-a330-800/SimObjects/Airplanes/Headwind_A330_800/model/A338NEO_LOD02.bin",
+        "../../../build-a338x/out/headwindsim-aircraft-a330-800/SimObjects/Airplanes/Headwind_A330_800/model/A338NEO_LOD03.bin"
+      ]
+    },
+    "additions": [],
+    "modifications": [],
+    "splitAnimations": [],
+    "addParentNodes": []
+  }
+]

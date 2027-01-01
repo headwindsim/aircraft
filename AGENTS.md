@@ -5,6 +5,7 @@ This file applies to the entire repository. More specific `AGENTS.md` files, if 
 ## Repository map
 
 - `hdw-a339x/`: A330-900 neo-specific package, instruments, TypeScript systems, models, behaviors, and WASM.
+- `hdw-a338x/`: A330-800 neo. Based on the A339X: the build copies the A339X and puts the files from this folder and `hdw-a338x-common/` on top. Only holds files that differ. They do not receive changes of the A339X, so after changing an A339X file, check whether it has a copy here. Variables keep the names of the A339X. Read its `README.md` first.
 - `hdw-a339x-acj/`: A330-900 ACJ neo-specific package, instruments, TypeScript systems, models, behaviors, and WASM.
 - `hwd-a333x/`: A330-300 ceo-specific package, instruments, TypeScript systems, and WASM.
 - `hdw-su95x/`: A330-900 ACJ neo-specific package, instruments, TypeScript systems, models, behaviors, and WASM.
@@ -16,7 +17,7 @@ This file applies to the entire repository. More specific `AGENTS.md` files, if 
 - `flybywire/`: Git submodule for underlaying FlyByWire Aircraft Core. Do not modify its contents or submodule pointer unless the task explicitly concerns those assets.
 - `large-files/`: Git submodule for large binary assets. Do not modify its contents or submodule pointer unless the task explicitly concerns those assets.
 - `igniter.config.mjs`: top-level build graph. `hdw-a339x/mach.config.js`, `hdw-a333x/mach.config.js` and `hdw-su95x/mach.config.js` register instrument entry points.
-- `hdw-*/out/`, `build/`, `build-a339x/`, `build-su95x/`, `build-common/`, `target/`, instrument bundles, and generated localization files are build products; change their source or generator rather than generated output.
+- `hdw-*/out/`, `build/`, `build-a339x/`, `build-a338x/`, `build-su95x/`, `build-common/`, `target/`, instrument bundles, and generated localization files are build products; change their source or generator rather than generated output.
 
 Put aircraft-independent behavior in `hdw-common` when both aircraft genuinely share the same contract. Keep aircraft geometry, configuration, simvars, and system behavior in the relevant aircraft tree. Preserve existing path aliases such as `@flybywiresim/*`, `@headwindsim/*` `@shared/*`, and `@instruments/*` instead of adding long relative imports.
 
@@ -44,6 +45,7 @@ Useful scoped commands:
 ```sh
 # Full aircraft builds (the -r expression selects Igniter tasks)
 ./scripts/dev-env/run.sh ./scripts/build.sh -r "a339x"
+./scripts/dev-env/run.sh ./scripts/build.sh -r "a338x"
 ./scripts/dev-env/run.sh ./scripts/build.sh -r "a333x"
 ./scripts/dev-env/run.sh ./scripts/build.sh -r "su95x"
 

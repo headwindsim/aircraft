@@ -85,6 +85,7 @@ export const PayloadPage = () => {
         />
       );
     case AirframeType.A330_343:
+    case AirframeType.A330_841:
     case AirframeType.A330_941:
     default:
       return (

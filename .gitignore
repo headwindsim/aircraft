@@ -27,6 +27,7 @@
 
 Cargo.toml
 !Cargo-A333X.toml
+!Cargo-A338X.toml
 !Cargo-A339X.toml
 !Cargo-SU95X.toml
 !/.cargo/config.toml
@@ -40,6 +41,7 @@ Cargo.toml
 
 CMakeLists.txt
 !CMakeLists-A333X.txt
+!CMakeLists-A338X.txt
 !CMakeLists-A339X.txt
 !CMakeLists-SU95X.txt
 
@@ -58,6 +60,11 @@ CMakeLists.txt
 /hdw-a333x-common/src/systems/instruments/src/EFB/Localization/data/downloaded/*.json
 !/hdw-a333x-common/src/
 !/hdw-a333x-common/src/**
+
+/hdw-a338x-common/*
+/hdw-a338x-common/src/systems/instruments/src/EFB/Localization/data/downloaded/*.json
+!/hdw-a338x-common/src/
+!/hdw-a338x-common/src/**
 
 /hdw-a339x-common/*
 /hdw-a339x-common/src/systems/instruments/src/EFB/Localization/data/downloaded/*.json
@@ -92,6 +99,15 @@ CMakeLists.txt
 !/hdw-a339x/docs/**
 !/hdw-a339x/src/
 !/hdw-a339x/src/**
+
+# === A338X (based on the A339X) ===
+
+/hdw-a338x/*
+!/hdw-a338x/README.md
+!/hdw-a338x/mach.config.js
+!/hdw-a338x/.env
+!/hdw-a338x/src/
+!/hdw-a338x/src/**
 
 /hdw-a339x-acj/*
 !/hdw-a339x-acj/README.md
@@ -175,6 +191,7 @@ out/
 cmake-*/
 
 /build-a333x/
+/build-a338x/
 /build-a339x/
 /build-a339x-acj/
 /build-su95x/

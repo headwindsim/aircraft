@@ -1,0 +1,23 @@
+@font-face {
+  font-family: "ecam";
+  src: url("/Fonts/A338X/ECAMFontRegular.ttf") format("truetype");
+  font-weight: normal;
+  font-style: normal;
+}
+
+#lines {
+  padding: 30px;
+}
+
+.line {
+  color: black;
+  font-family: ecam;
+}
+
+.large {
+  font-size: 37px;
+}
+
+.small {
+  font-size: 23px;
+}

@@ -46,12 +46,14 @@ For Git Bash/Linux:
 For powershell:
 ```shell
 .\scripts\dev-env\run.cmd ./scripts/build.sh -r "a339x"
+.\scripts\dev-env\run.cmd ./scripts/build.sh -r "a338x"
 .\scripts\dev-env\run.cmd ./scripts/build.sh -r "a333x"
 .\scripts\dev-env\run.cmd ./scripts/build.sh -r "su95x"
 ```
 For Git Bash/Linux:
 ```shell
 ./scripts/dev-env/run.sh ./scripts/build.sh -r "a339x"
+./scripts/dev-env/run.sh ./scripts/build.sh -r "a338x"
 ./scripts/dev-env/run.sh ./scripts/build.sh -r "a333x"
 ./scripts/dev-env/run.sh ./scripts/build.sh -r "su95x"
 ```

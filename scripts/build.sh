@@ -3,7 +3,7 @@
 set -e
 
 # All aircraft in build order. Each one needs a scripts/copy_<name>.sh and an entry in igniter.config.mjs.
-AIRCRAFT=("a339x" "a333x" "su95x")
+AIRCRAFT=("a339x" "a338x" "a333x" "su95x")
 
 # store current file ownership
 ORIGINAL_USER_ID=$(stat -c '%u' /external)

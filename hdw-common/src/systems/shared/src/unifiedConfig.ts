@@ -2,6 +2,7 @@
  * Contains the airframe.json file's information in a structured way.
  */
 export enum AirframeType {
+  A330_841 = 'A330-841',
   A330_941 = 'A330-941',
   A330_343 = 'A330-343',
   SU100_95 = 'SU100-95',

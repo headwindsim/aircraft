@@ -15,6 +15,19 @@ const AIRCRAFT = [
     liveryPackage: true,
   },
   {
+    // Based on the A339X, see hdw-a338x/README.md
+    name: 'a338x',
+    variant: 'A330-841',
+    packageName: 'headwindsim-aircraft-a330-800',
+    simObject: 'Headwind_A330_800',
+    fbwFolder: 'fbw_a330',
+    // The WASM modules of the A339X are used, so they keep its name
+    wasmSuffix: 'a339x',
+    fadecFolder: 'fadec_a339x',
+    sharedTextures: true,
+    liveryPackage: false,
+  },
+  {
     name: 'a333x',
     variant: 'A330-300',
     packageName: 'headwindsim-aircraft-a330-300',
@@ -43,6 +56,7 @@ async function getAircraftTasks({
   simObject,
   fbwFolder,
   wasmSuffix,
+  fadecFolder = `fadec_${name}`,
   sharedTextures,
   liveryPackage,
 }) {
@@ -145,7 +159,7 @@ async function getAircraftTasks({
               'build-common/src/wasm/extra-backend',
               'build-common/src/wasm/fadec_common',
               `${src}/wasm/extra-backend-${wasmSuffix}`,
-              `${src}/wasm/fadec_${name}`,
+              `${src}/wasm/${fadecFolder}`,
               `${panel}/extra-backend-${wasmSuffix}.wasm`,
               `${panel}/fadec-${wasmSuffix}.wasm`,
             ]),
