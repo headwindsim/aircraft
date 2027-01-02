@@ -1,4 +1,4 @@
-// Copyright (c) 2023-2024 FlyByWire Simulations
+// Copyright (c) 2023-2027 FlyByWire Simulations
 // SPDX-License-Identifier: GPL-3.0
 
 // Data and calculations obtained from Quick Reference Handbook (In Flight Procedures, Landing Performance Assessment/Landing Distance)
@@ -737,12 +737,12 @@ export class A330941LandingCalculator implements LandingPerformanceCalculator {
       tailWind = 0;
     }
 
-    const weightDifference = weight / 1000 - 190;
+    const weightDifferenceInTenTonnes = (tonnage - 190) / 10;
     let weightCorrection: number;
-    if (weightDifference < 0) {
-      weightCorrection = landingData.weightCorrectionBelow * Math.abs(weightDifference);
+    if (weightDifferenceInTenTonnes < 0) {
+      weightCorrection = landingData.weightCorrectionBelow * Math.abs(weightDifferenceInTenTonnes);
     } else {
-      weightCorrection = landingData.weightCorrectionAbove * weightDifference;
+      weightCorrection = landingData.weightCorrectionAbove * weightDifferenceInTenTonnes;
     }
 
     let speedDifference = approachSpeed - targetApproachSpeed;
